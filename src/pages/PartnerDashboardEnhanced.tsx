@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/AuthContext';
+import { useNotifications } from '@/context/NotificationContext';
 import { apiService, Partner } from '@/services/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -86,16 +87,34 @@ interface PartnerOrder {
   id: number;
   orderNumber: string;
   title: string;
+  description: string;
   amount: number;
+  commission?: number;
   status: string;
   clientName: string;
   createdAt: string;
-  scheduledDate: string;
+  scheduledDate?: string;
+  completionDate?: string;
+  projectAddress?: string;
+  clientNotes?: string;
+  partnerNotes?: string;
+  client: {
+    id: number;
+    firstName: string;
+    lastName: string;
+    email: string;
+    companyName: string;
+  };
+  offer?: {
+    id: number;
+    title: string;
+  };
 }
 
 const PartnerDashboardEnhanced: React.FC = () => {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { refreshNotifications } = useNotifications();
   const navigate = useNavigate();
   
   const [partner, setPartner] = useState<Partner | null>(null);
@@ -129,7 +148,7 @@ const PartnerDashboardEnhanced: React.FC = () => {
     averageRating: 0,
     totalViews: 0,
     totalInquiries: 0,
-    conversionRate: 0
+    orderCompletionRate: 0
   });
   const [chartData, setChartData] = useState({
     monthlyRevenue: { labels: [], data: [] },
@@ -138,6 +157,8 @@ const PartnerDashboardEnhanced: React.FC = () => {
   });
   const [recentActivity, setRecentActivity] = useState<any[]>([]);
   const [isChartsLoading, setIsChartsLoading] = useState(true);
+  const [selectedOrder, setSelectedOrder] = useState<PartnerOrder | null>(null);
+  const [showOrderModal, setShowOrderModal] = useState(false);
 
   useEffect(() => {
     if (!user) {
@@ -157,7 +178,8 @@ const PartnerDashboardEnhanced: React.FC = () => {
         return;
       }
       setPartner(response.partner);
-      loadDashboardData();
+      // Load dashboard data with the partner from response
+      loadDashboardData(response.partner);
     } catch (error) {
       console.error('Failed to check partner status:', error);
       toast.error('Failed to verify partner status');
@@ -167,21 +189,27 @@ const PartnerDashboardEnhanced: React.FC = () => {
     }
   };
 
-  const loadDashboardData = async () => {
+  const loadDashboardData = async (partnerData?: any) => {
     try {
       setIsChartsLoading(true);
       
+      const currentPartner = partnerData || partner;
+      if (!currentPartner) {
+        console.error('No partner data available');
+        return;
+      }
+      
       // Load offers
-      const offersResponse = await apiService.request<{content: PartnerOffer[]}>(`/mock/partner-offers/partner/${user!.id}`);
-      setOffers(offersResponse.content || []);
+      const offersResponse = await apiService.getPartnerOffers(currentPartner.id!, 0, 50);
+      setOffers((offersResponse as any).content || offersResponse || []);
       
       // Load inquiries
-      const inquiriesResponse = await apiService.request<{content: ClientInquiry[]}>(`/mock/client-inquiries/partner/${user!.id}`);
-      setInquiries(inquiriesResponse.content || []);
+      const inquiriesResponse = await apiService.getClientInquiries(currentPartner.id!, 0, 50);
+      setInquiries((inquiriesResponse as any).content || inquiriesResponse || []);
       
       // Load orders
-      const ordersResponse = await apiService.request<{content: PartnerOrder[]}>(`/mock/partner-orders/partner/${user!.id}`);
-      setOrders(ordersResponse.content || []);
+      const ordersResponse = await apiService.getPartnerOrders(currentPartner.id!, 0, 50);
+      setOrders((ordersResponse as any).content || ordersResponse || []);
       
       // Calculate stats
       const offers = offersResponse.content || [];
@@ -219,6 +247,7 @@ const PartnerDashboardEnhanced: React.FC = () => {
   };
 
   const processEnhancedDashboardData = (offers: PartnerOffer[], inquiries: ClientInquiry[], orders: PartnerOrder[]) => {
+    const currentPartner = partner;
     const monthlyRevenue = orders
       .filter(order => {
         const orderDate = new Date(order.createdAt);
@@ -230,24 +259,27 @@ const PartnerDashboardEnhanced: React.FC = () => {
     const totalSales = orders.reduce((sum, order) => sum + order.amount, 0);
     const pendingOrders = orders.filter(order => order.status === 'PENDING').length;
     const completedOrders = orders.filter(order => order.status === 'COMPLETED').length;
-    const totalViews = offers.reduce((sum, offer) => sum + offer.viewCount, 0);
+    const totalViews = offers.reduce((sum, offer) => sum + (offer.viewCount || 0), 0);
     const totalInquiries = inquiries.length;
-    const conversionRate = totalViews > 0 ? (totalInquiries / totalViews) * 100 : 0;
+    
+    // Calculate Order Completion Rate (completed orders / total orders)
+    const totalOrders = orders.length;
+    const orderCompletionRate = totalOrders > 0 ? (completedOrders / totalOrders) * 100 : 0;
 
     setDashboardData({
       monthlyRevenue,
       totalSales,
       pendingOrders,
       completedOrders,
-      averageRating: 4.5, // Mock data
+      averageRating: currentPartner?.rating || 0, // Real partner rating
       totalViews,
       totalInquiries,
-      conversionRate
+      orderCompletionRate // Replaced conversionRate with orderCompletionRate
     });
   };
 
   const processChartData = (offers: PartnerOffer[], orders: PartnerOrder[]) => {
-    const monthlyRevenue = getPartnerMonthlyRevenue(orders, user?.id);
+    const monthlyRevenue = getPartnerMonthlyRevenue(orders, partner?.id);
     const orderVolume = getOrderVolumeTrends(orders);
     const serviceBreakdown = getServiceCategoryBreakdown(offers);
 
@@ -293,21 +325,125 @@ const PartnerDashboardEnhanced: React.FC = () => {
     navigate('/partner/offers/create');
   };
 
+  const handleMarkAsViewed = async (inquiryId: number) => {
+    try {
+      await apiService.updateInquiryStatus(inquiryId, 'VIEWED');
+      // Reload inquiries
+      const inquiriesResponse = await apiService.getClientInquiries(user!.id!, 0, 50);
+      setInquiries((inquiriesResponse as any).content || inquiriesResponse || []);
+    } catch (error) {
+      console.error('Failed to mark inquiry as viewed:', error);
+    }
+  };
+
+  const handleRespondToInquiry = async (inquiryId: number) => {
+    const response = prompt('Enter your response to the client:');
+    if (response) {
+      try {
+        await apiService.respondToInquiry(inquiryId, response);
+        // Reload inquiries
+        const inquiriesResponse = await apiService.getClientInquiries(user!.id!, 0, 50);
+        setInquiries((inquiriesResponse as any).content || inquiriesResponse || []);
+      } catch (error) {
+        console.error('Failed to respond to inquiry:', error);
+      }
+    }
+  };
+
+  const handleConvertToOrder = async (inquiryId: number) => {
+    const amount = prompt('Enter the order amount:');
+    const projectAddress = prompt('Enter project address:');
+    const projectDetails = prompt('Enter project details:');
+    
+    if (amount && projectAddress && projectDetails) {
+      try {
+        await apiService.convertInquiryToOrder(
+          inquiryId, 
+          parseFloat(amount), 
+          projectAddress, 
+          projectDetails
+        );
+        // Reload both inquiries and orders
+        const [inquiriesResponse, ordersResponse] = await Promise.all([
+          apiService.getClientInquiries(user!.id!, 0, 50),
+          apiService.getPartnerOrders(user!.id!, 0, 50)
+        ]);
+        setInquiries((inquiriesResponse as any).content || inquiriesResponse || []);
+        setOrders((ordersResponse as any).content || ordersResponse || []);
+      } catch (error) {
+        console.error('Failed to convert inquiry to order:', error);
+      }
+    }
+  };
+
+  const handleUpdateOrderStatus = async (orderId: number, status: string) => {
+    console.log('Updating order status:', orderId, 'to:', status);
+    try {
+      await apiService.updatePartnerOrderStatus(orderId, status);
+      toast.success(`Order status updated to ${status}`);
+      
+      // Reload orders
+      const ordersResponse = await apiService.getPartnerOrders(partner!.id!, 0, 50);
+      setOrders((ordersResponse as any).content || ordersResponse || []);
+      
+      // Send notification to client
+      const order = orders.find(o => o.id === orderId);
+      console.log('Found order for notification:', order);
+      if (order) {
+        console.log('Sending notification to client ID:', order.client.id);
+        try {
+          await apiService.sendNotification(
+            order.client.id, 
+            `Your order #${order.orderNumber} status has been updated to ${status}`,
+            'order_status_update'
+          );
+          console.log(`Notification sent to client for order #${order.orderNumber}`);
+          
+          // Refresh notifications to show the new one
+          setTimeout(() => {
+            refreshNotifications();
+          }, 1000);
+        } catch (notificationError) {
+          console.error('Failed to send notification:', notificationError);
+        }
+      } else {
+        console.log('No order found with ID:', orderId);
+      }
+    } catch (error) {
+      console.error('Failed to update order status:', error);
+      toast.error('Failed to update order status');
+    }
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'APPROVED':
-      case 'COMPLETED':
-        return 'bg-green-100 text-green-800';
       case 'PENDING':
         return 'bg-yellow-100 text-yellow-800';
-      case 'REJECTED':
+      case 'CONFIRMED':
+        return 'bg-blue-100 text-blue-800';
+      case 'IN_PROGRESS':
+        return 'bg-purple-100 text-purple-800';
+      case 'COMPLETED':
+        return 'bg-green-100 text-green-800';
       case 'CANCELLED':
         return 'bg-red-100 text-red-800';
-      case 'NEW':
-        return 'bg-blue-100 text-blue-800';
+      case 'DISPUTED':
+        return 'bg-orange-100 text-orange-800';
+      case 'REFUNDED':
+        return 'bg-gray-100 text-gray-800';
       default:
         return 'bg-gray-100 text-gray-800';
     }
+  };
+
+  const handleViewOrderDetails = (order: PartnerOrder) => {
+    setSelectedOrder(order);
+    setShowOrderModal(true);
+  };
+
+  const closeOrderModal = () => {
+    setShowOrderModal(false);
+    setSelectedOrder(null);
   };
 
   if (loading) {
@@ -375,32 +511,24 @@ const PartnerDashboardEnhanced: React.FC = () => {
               <MetricCard
                 title="Monthly Revenue"
                 value={`$${dashboardData.monthlyRevenue.toLocaleString()}`}
-                change={calculateTrend(dashboardData.monthlyRevenue, stats.monthlyRevenue).value}
-                changeType={calculateTrend(dashboardData.monthlyRevenue, stats.monthlyRevenue).type === 'up' ? 'positive' : 'negative'}
                 icon={<DollarSign className="h-6 w-6" />}
                 loading={isChartsLoading}
               />
               <MetricCard
                 title="Total Sales"
                 value={`$${dashboardData.totalSales.toLocaleString()}`}
-                change={calculateTrend(dashboardData.totalSales, stats.totalRevenue).value}
-                changeType={calculateTrend(dashboardData.totalSales, stats.totalRevenue).type === 'up' ? 'positive' : 'negative'}
                 icon={<TrendingUp className="h-6 w-6" />}
                 loading={isChartsLoading}
               />
               <MetricCard
                 title="Pending Orders"
                 value={dashboardData.pendingOrders}
-                change={calculateTrend(dashboardData.pendingOrders, stats.pendingOrders).value}
-                changeType={calculateTrend(dashboardData.pendingOrders, stats.pendingOrders).type === 'up' ? 'negative' : 'positive'}
                 icon={<Clock className="h-6 w-6" />}
                 loading={isChartsLoading}
               />
               <MetricCard
-                title="Conversion Rate"
-                value={`${dashboardData.conversionRate.toFixed(1)}%`}
-                change={calculateTrend(dashboardData.conversionRate, 0).value}
-                changeType={calculateTrend(dashboardData.conversionRate, 0).type === 'up' ? 'positive' : 'negative'}
+                title="Completion Rate"
+                value={`${dashboardData.orderCompletionRate.toFixed(1)}%`}
                 icon={<BarChart3 className="h-6 w-6" />}
                 loading={isChartsLoading}
               />
@@ -524,6 +652,8 @@ const PartnerDashboardEnhanced: React.FC = () => {
             </div>
           </TabsContent>
 
+          {/* Inquiries Tab */}
+
           {/* Other tabs remain the same */}
           <TabsContent value="offers" className="space-y-6">
             <div className="flex justify-between items-center">
@@ -537,8 +667,77 @@ const PartnerDashboardEnhanced: React.FC = () => {
           </TabsContent>
 
           <TabsContent value="orders" className="space-y-6">
-            <h2 className="text-2xl font-bold text-horizop-navy">My Orders</h2>
-            {/* Orders content */}
+            <div className="flex justify-between items-center">
+              <h2 className="text-2xl font-bold text-horizop-navy">My Orders</h2>
+              <Badge variant="secondary" className="bg-green-100 text-green-800">
+                {orders.length} Total
+              </Badge>
+            </div>
+            
+            <div className="grid gap-4">
+              {orders.map((order) => (
+                <Card key={order.id} className="p-6">
+                  <div className="flex justify-between items-start">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-2">
+                        <h3 className="font-semibold text-lg">{order.title}</h3>
+                        <Badge 
+                          className={getStatusColor(order.status)}
+                        >
+                          {order.status}
+                        </Badge>
+                      </div>
+                      <p className="text-gray-600 mb-2">{order.description}</p>
+                      <div className="text-sm text-gray-500 space-y-1">
+                        <p><strong>Order #:</strong> {order.orderNumber}</p>
+                        <p><strong>Amount:</strong> ${order.amount}</p>
+                        <p><strong>Commission:</strong> ${order.commission}</p>
+                        <p><strong>Client:</strong> {order.client ? `${order.client.firstName} ${order.client.lastName}` : order.clientName}</p>
+                        <p><strong>Created:</strong> {new Date(order.createdAt).toLocaleDateString()}</p>
+                        {order.projectAddress && (
+                          <p><strong>Project Address:</strong> {order.projectAddress}</p>
+                        )}
+                        {order.clientNotes && (
+                          <p><strong>Client Notes:</strong> {order.clientNotes}</p>
+                        )}
+                        {order.scheduledDate && (
+                          <p><strong>Scheduled:</strong> {new Date(order.scheduledDate).toLocaleDateString()}</p>
+                        )}
+                        {order.completionDate && (
+                          <p><strong>Completed:</strong> {new Date(order.completionDate).toLocaleDateString()}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <select
+                        value={order.status}
+                        onChange={(e) => handleUpdateOrderStatus(order.id!, e.target.value)}
+                        className="px-3 py-1 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-horizop-gold"
+                      >
+                        <option value="PENDING">Pending</option>
+                        <option value="CONFIRMED">Confirmed</option>
+                        <option value="IN_PROGRESS">In Progress</option>
+                        <option value="COMPLETED">Completed</option>
+                        <option value="CANCELLED">Cancelled</option>
+                      </select>
+                      <Button 
+                        size="sm" 
+                        variant="outline"
+                        onClick={() => handleViewOrderDetails(order)}
+                      >
+                        View Details
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              ))}
+              
+              {orders.length === 0 && (
+                <Card className="p-8 text-center">
+                  <p className="text-gray-500">No orders yet. Convert inquiries to orders to get started!</p>
+                </Card>
+              )}
+            </div>
           </TabsContent>
 
           <TabsContent value="profile" className="space-y-6">
@@ -549,6 +748,88 @@ const PartnerDashboardEnhanced: React.FC = () => {
       </div>
 
       <Footer />
+
+      {/* Order Details Modal */}
+      {showOrderModal && selectedOrder && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-2xl font-bold text-horizop-navy">Order Details</h2>
+              <Button variant="outline" onClick={closeOrderModal}>
+                ✕
+              </Button>
+            </div>
+            
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <h3 className="font-semibold text-gray-700">Order Information</h3>
+                  <p><strong>Order #:</strong> {selectedOrder.orderNumber}</p>
+                  <p><strong>Title:</strong> {selectedOrder.title}</p>
+                  <p><strong>Status:</strong> 
+                    <Badge className={`ml-2 ${getStatusColor(selectedOrder.status)}`}>
+                      {selectedOrder.status}
+                    </Badge>
+                  </p>
+                  <p><strong>Amount:</strong> ${selectedOrder.amount}</p>
+                  <p><strong>Commission:</strong> ${selectedOrder.commission}</p>
+                </div>
+                
+                <div>
+                  <h3 className="font-semibold text-gray-700">Client Information</h3>
+                  <p><strong>Client:</strong> {selectedOrder.clientName}</p>
+                  <p><strong>Created:</strong> {new Date(selectedOrder.createdAt).toLocaleDateString()}</p>
+                  {selectedOrder.scheduledDate && (
+                    <p><strong>Scheduled:</strong> {new Date(selectedOrder.scheduledDate).toLocaleDateString()}</p>
+                  )}
+                  {selectedOrder.completionDate && (
+                    <p><strong>Completed:</strong> {new Date(selectedOrder.completionDate).toLocaleDateString()}</p>
+                  )}
+                </div>
+              </div>
+              
+              <div>
+                <h3 className="font-semibold text-gray-700">Description</h3>
+                <p className="text-gray-600">{selectedOrder.description}</p>
+              </div>
+              
+              {selectedOrder.projectAddress && (
+                <div>
+                  <h3 className="font-semibold text-gray-700">Project Address</h3>
+                  <p className="text-gray-600">{selectedOrder.projectAddress}</p>
+                </div>
+              )}
+              
+              {selectedOrder.projectDetails && (
+                <div>
+                  <h3 className="font-semibold text-gray-700">Project Details</h3>
+                  <p className="text-gray-600">{selectedOrder.projectDetails}</p>
+                </div>
+              )}
+              
+              {selectedOrder.clientNotes && (
+                <div>
+                  <h3 className="font-semibold text-gray-700">Client Notes</h3>
+                  <p className="text-gray-600">{selectedOrder.clientNotes}</p>
+                </div>
+              )}
+              
+              {selectedOrder.partnerNotes && (
+                <div>
+                  <h3 className="font-semibold text-gray-700">Partner Notes</h3>
+                  <p className="text-gray-600">{selectedOrder.partnerNotes}</p>
+                </div>
+              )}
+            </div>
+            
+            <div className="flex justify-end gap-2 mt-6">
+              <Button variant="outline" onClick={closeOrderModal}>
+                Close
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -636,10 +636,17 @@ const ModeratorDashboard: React.FC = () => {
               <DialogTitle>View Details</DialogTitle>
             </DialogHeader>
             {selectedItem && (
-              <div className="space-y-4">
-                <pre className="bg-gray-100 p-4 rounded text-sm overflow-auto">
-                  {JSON.stringify(selectedItem, null, 2)}
-                </pre>
+              <div className="space-y-2 text-sm">
+                {Object.entries(selectedItem).map(([key, value]) => (
+                  <div key={key} className="grid grid-cols-3 gap-2">
+                    <div className="font-medium text-horizop-navy col-span-1 break-words">{key}</div>
+                    <div className="col-span-2 break-words">
+                      {typeof value === 'object' && value !== null
+                        ? JSON.stringify(value)
+                        : String(value)}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </DialogContent>

@@ -5,9 +5,6 @@ import com.horizonenergy.backend.model.SupportRequest;
 import com.horizonenergy.backend.model.Partner;
 import com.horizonenergy.backend.model.PartnerStatus;
 import com.horizonenergy.backend.model.CommentStatus;
-import com.horizonenergy.backend.model.SupportStatus;
-import com.horizonenergy.backend.model.SupportPriority;
-import com.horizonenergy.backend.model.SupportCategory;
 import com.horizonenergy.backend.service.CommentService;
 import com.horizonenergy.backend.service.SupportRequestService;
 import com.horizonenergy.backend.service.PartnerService;
@@ -19,7 +16,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ArrayList;
-import java.time.LocalDateTime;
 
 @RestController
 @RequestMapping("/api/moderator")

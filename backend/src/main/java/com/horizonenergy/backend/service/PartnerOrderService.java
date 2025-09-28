@@ -27,6 +27,12 @@ public class PartnerOrderService {
     @Autowired
     private UserService userService;
     
+    @Autowired
+    private PartnerOfferService partnerOfferService;
+    
+    @Autowired
+    private NotificationService notificationService;
+    
     // Create a new order
     public PartnerOrder createOrder(PartnerOrder order) {
         order.setCreatedAt(LocalDateTime.now());
@@ -40,6 +46,44 @@ public class PartnerOrderService {
         }
         
         return partnerOrderRepository.save(order);
+    }
+    
+    // Create order from IDs (for API requests)
+    public PartnerOrder createOrderFromIds(Long partnerId, Long clientId, Long offerId, String title, 
+                                         String description, BigDecimal amount, String projectAddress, 
+                                         String projectDetails, String clientNotes) {
+        PartnerOrder order = new PartnerOrder();
+        
+        // Load entities by ID
+        Partner partner = partnerService.getPartnerById(partnerId); // This already throws exception if not found
+        
+        User client = userService.getUserById(clientId);
+        if (client == null) {
+            throw new RuntimeException("Client not found with id: " + clientId);
+        }
+        
+        PartnerOffer offer = null;
+        if (offerId != null) {
+            offer = partnerOfferService.getOfferById(offerId).orElse(null);
+            if (offer == null) {
+                throw new RuntimeException("Offer not found with id: " + offerId);
+            }
+        }
+        
+        // Set relationships
+        order.setPartner(partner);
+        order.setClient(client);
+        order.setOffer(offer);
+        
+        // Set other fields
+        order.setTitle(title);
+        order.setDescription(description);
+        order.setAmount(amount);
+        order.setProjectAddress(projectAddress);
+        order.setProjectDetails(projectDetails);
+        order.setClientNotes(clientNotes);
+        
+        return createOrder(order);
     }
     
     // Update order
@@ -85,6 +129,7 @@ public class PartnerOrderService {
         PartnerOrder order = partnerOrderRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Order not found with id: " + id));
         
+        PartnerOrderStatus oldStatus = order.getStatus();
         order.setStatus(status);
         order.setUpdatedAt(LocalDateTime.now());
         
@@ -93,27 +138,32 @@ public class PartnerOrderService {
             order.setCompletionDate(LocalDateTime.now());
         }
         
-        return partnerOrderRepository.save(order);
+        PartnerOrder savedOrder = partnerOrderRepository.save(order);
+        
+        // Create notification for status change
+        createPartnerOrderStatusNotification(savedOrder, oldStatus, status);
+        
+        return savedOrder;
     }
     
     // Get order by ID
     public Optional<PartnerOrder> getOrderById(Long id) {
-        return partnerOrderRepository.findById(id);
+        return partnerOrderRepository.findByIdWithDetails(id);
     }
     
     // Get orders by partner
     public Page<PartnerOrder> getOrdersByPartner(Long partnerId, Pageable pageable) {
-        return partnerOrderRepository.findByPartnerId(partnerId, pageable);
+        return partnerOrderRepository.findByPartnerIdWithDetails(partnerId, pageable);
     }
     
     // Get orders by client
     public Page<PartnerOrder> getOrdersByClient(Long clientId, Pageable pageable) {
-        return partnerOrderRepository.findByClientId(clientId, pageable);
+        return partnerOrderRepository.findByClientIdWithDetails(clientId, pageable);
     }
     
     // Get orders by status
     public Page<PartnerOrder> getOrdersByStatus(PartnerOrderStatus status, Pageable pageable) {
-        return partnerOrderRepository.findByStatus(status, pageable);
+        return partnerOrderRepository.findByStatusWithDetails(status, pageable);
     }
     
     // Get orders by partner and status
@@ -133,7 +183,7 @@ public class PartnerOrderService {
     
     // Get recent orders
     public Page<PartnerOrder> getRecentOrders(Pageable pageable) {
-        return partnerOrderRepository.findByOrderByCreatedAtDesc(pageable);
+        return partnerOrderRepository.findRecentOrdersWithDetails(pageable);
     }
     
     // Get recent orders by partner
@@ -172,5 +222,46 @@ public class PartnerOrderService {
     // Generate unique order number
     private String generateOrderNumber() {
         return "PO-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+    }
+    
+    private void createPartnerOrderStatusNotification(PartnerOrder order, PartnerOrderStatus oldStatus, PartnerOrderStatus newStatus) {
+        if (oldStatus == newStatus) return; // No change
+        
+        String title = "Partner Order Status Updated";
+        String message = String.format("Your partner order #%s status has been updated from %s to %s", 
+                                    order.getOrderNumber(), oldStatus, newStatus);
+        
+        NotificationType type = getNotificationTypeForPartnerOrderStatus(newStatus);
+        String actionUrl = "/partner-orders/" + order.getId();
+        
+        // Get the client user for notification
+        User client = userService.getUserById(order.getClient().getId());
+        if (client != null) {
+            notificationService.createNotification(
+                client, 
+                title, 
+                message, 
+                type, 
+                actionUrl, 
+                "PARTNER_ORDER", 
+                order.getId()
+            );
+        }
+    }
+    
+    private NotificationType getNotificationTypeForPartnerOrderStatus(PartnerOrderStatus status) {
+        switch (status) {
+            case CONFIRMED:
+            case IN_PROGRESS:
+            case COMPLETED:
+                return NotificationType.SUCCESS;
+            case CANCELLED:
+            case DISPUTED:
+                return NotificationType.ERROR;
+            case PENDING:
+            case REFUNDED:
+            default:
+                return NotificationType.INFO;
+        }
     }
 }

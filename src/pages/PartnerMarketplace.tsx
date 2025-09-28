@@ -18,7 +18,8 @@ import {
   Mail,
   ExternalLink,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  MessageSquare
 } from 'lucide-react';
 import { apiService, PartnerOffer } from '@/services/api';
 import { useNavigate } from 'react-router-dom';
@@ -160,9 +161,19 @@ const PartnerMarketplace: React.FC = () => {
           <h1 className="text-4xl font-bold text-horizop-navy mb-4">
             Partner Marketplace
           </h1>
-          <p className="text-horizop-navy/70 text-lg max-w-2xl mx-auto">
-            Discover trusted partners and their services for your energy needs
+          <p className="text-horizop-navy/70 text-lg max-w-2xl mx-auto mb-4">
+            Discover trusted partners and place orders for your energy needs
           </p>
+          <div className="flex justify-center gap-4">
+            <Button 
+              variant="outline" 
+              onClick={() => navigate('/profile')}
+              className="flex items-center gap-2"
+            >
+              <MessageSquare className="h-4 w-4" />
+              Track My Orders
+            </Button>
+          </div>
         </div>
 
         {/* Search and Filters */}
@@ -310,6 +321,14 @@ const PartnerMarketplace: React.FC = () => {
                         <Building2 className="h-4 w-4 mr-2" />
                         {offer.partner?.companyName}
                       </div>
+                      <div className="flex items-center text-sm text-gray-500">
+                        <Phone className="h-4 w-4 mr-2" />
+                        {offer.partner?.phoneNumber || 'Contact for phone'}
+                      </div>
+                      <div className="flex items-center text-sm text-gray-500">
+                        <Mail className="h-4 w-4 mr-2" />
+                        {offer.partner?.email}
+                      </div>
                       {offer.deliveryTime && (
                         <div className="flex items-center text-sm text-gray-500">
                           <Clock className="h-4 w-4 mr-2" />
@@ -338,7 +357,7 @@ const PartnerMarketplace: React.FC = () => {
                         className="flex-1 bg-horizop-gold text-horizop-navy hover:bg-horizop-navy hover:text-horizop-gold"
                         onClick={() => navigate(`/partner-offer/${offer.id}`)}
                       >
-                        View Details
+                        Place Order
                       </Button>
                       <Button 
                         variant="outline" 

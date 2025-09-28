@@ -14,13 +14,13 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const useAuth = () => {
+export function useAuth() {
   const context = useContext(AuthContext);
   if (context === undefined) {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;
-};
+}
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -67,9 +67,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       setLoading(true);
       const response = await apiService.loginUser(credentials);
-      
-      if (response.user) {
-        setUser(response.user);
+      // Support both { user } and direct user payloads
+      const loggedInUser = (response as any).user || (response as any);
+      if (loggedInUser && loggedInUser.email) {
+        setUser(loggedInUser);
         
         // Store user data based on remember me preference
         if (credentials.rememberMe) {
@@ -77,13 +78,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           const expirationDate = new Date();
           expirationDate.setDate(expirationDate.getDate() + 30);
           const userData = {
-            ...response.user,
+            ...loggedInUser,
             expiresAt: expirationDate.toISOString()
           };
           localStorage.setItem('horizon_user', JSON.stringify(userData));
         } else {
           // Store for session only (will be cleared when browser closes)
-          sessionStorage.setItem('horizon_user', JSON.stringify(response.user));
+          sessionStorage.setItem('horizon_user', JSON.stringify(loggedInUser));
         }
         
         toast.success('Login successful!');
@@ -106,9 +107,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setLoading(true);
       const response = await apiService.registerUser(userData);
       
-      if (response.message) {
+      if ((response as any).message || (response as any).success) {
         // Registration successful, but user needs to verify email
-        if (response.emailSent) {
+        if ((response as any).emailSent) {
           toast.success('Registration successful! Please check your email to verify your account.');
         } else {
           toast.success('Registration successful! Email verification is disabled in development.');
@@ -117,7 +118,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
         return true;
       } else {
-        toast.error(response.error || 'Registration failed');
+        toast.error((response as any).error || 'Registration failed');
         return false;
       }
     } catch (error) {

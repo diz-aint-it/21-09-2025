@@ -1,10 +1,7 @@
 package com.horizonenergy.backend.controller;
 
-import com.horizonenergy.backend.model.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 

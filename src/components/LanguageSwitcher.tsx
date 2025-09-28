@@ -36,15 +36,15 @@ const LanguageSwitcher: React.FC = () => {
       <div className="relative">
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="flex items-center gap-2 px-3 py-2 bg-white/90 backdrop-blur-sm rounded-lg border border-gray-200 hover:border-gray-300 transition-all duration-200"
+          className="flex items-center gap-1 px-2 py-1.5 bg-white/90 backdrop-blur-sm rounded-md border border-gray-200 hover:border-gray-300 transition-all duration-200"
         >
-          <Globe size={16} className="text-gray-600" />
-          <span className="text-lg mr-1">{currentLang.flag}</span>
-          <span className="text-sm font-medium text-gray-700 hidden sm:block">
+          <Globe size={14} className="text-gray-600" />
+          <span className="text-sm mr-0.5">{currentLang.flag}</span>
+          <span className="text-xs font-medium text-gray-700 hidden lg:block">
             {currentLang.name}
           </span>
           <ChevronDown 
-            size={14} 
+            size={12} 
             className={`text-gray-500 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} 
           />
         </button>

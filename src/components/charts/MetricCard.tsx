@@ -85,14 +85,14 @@ export const MetricCard: React.FC<MetricCardProps> = ({
                 >
                   {typeof value === 'number' ? value.toLocaleString() : value}
                 </motion.p>
-                {change !== undefined && (
+                {change !== undefined && change !== 0 && (
                   <Badge
                     variant="secondary"
                     className={`${getTrendBgColor()} ${getTrendColor()} border-0 text-xs`}
                   >
                     <div className="flex items-center space-x-1">
                       {getTrendIcon()}
-                      <span>{Math.abs(change)}%</span>
+                      <span>{change > 0 ? '+' : ''}{change}%</span>
                     </div>
                   </Badge>
                 )}

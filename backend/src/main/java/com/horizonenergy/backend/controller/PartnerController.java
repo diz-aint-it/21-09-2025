@@ -3,8 +3,10 @@ package com.horizonenergy.backend.controller;
 import com.horizonenergy.backend.model.Partner;
 import com.horizonenergy.backend.model.PartnerStatus;
 import com.horizonenergy.backend.model.User;
+import com.horizonenergy.backend.dto.PartnerResponse;
 import com.horizonenergy.backend.service.PartnerService;
 import com.horizonenergy.backend.service.UserService;
+import com.horizonenergy.backend.util.DTOConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/partners")
@@ -111,31 +114,38 @@ public class PartnerController {
 
     // Admin endpoints
     @GetMapping("/admin/all")
-    public ResponseEntity<List<Partner>> getAllPartners() {
+    public ResponseEntity<List<PartnerResponse>> getAllPartners() {
         try {
             List<Partner> partners = partnerService.getAllPartners();
-            return ResponseEntity.ok(partners);
+            List<PartnerResponse> response = partners.stream()
+                    .map(DTOConverter::convertToPartnerResponse)
+                    .collect(Collectors.toList());
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
     }
 
     @GetMapping("/admin/status/{status}")
-    public ResponseEntity<List<Partner>> getPartnersByStatus(@PathVariable String status) {
+    public ResponseEntity<List<PartnerResponse>> getPartnersByStatus(@PathVariable String status) {
         try {
             PartnerStatus partnerStatus = PartnerStatus.valueOf(status.toUpperCase());
             List<Partner> partners = partnerService.getPartnersByStatus(partnerStatus);
-            return ResponseEntity.ok(partners);
+            List<PartnerResponse> response = partners.stream()
+                    .map(DTOConverter::convertToPartnerResponse)
+                    .collect(Collectors.toList());
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
     }
 
     @GetMapping("/admin/{id}")
-    public ResponseEntity<Partner> getPartnerById(@PathVariable Long id) {
+    public ResponseEntity<PartnerResponse> getPartnerById(@PathVariable Long id) {
         try {
             Partner partner = partnerService.getPartnerById(id);
-            return ResponseEntity.ok(partner);
+            PartnerResponse response = DTOConverter.convertToPartnerResponse(partner);
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.notFound().build();
         }

@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { CheckCircle, Package, Home, ShoppingCart, Download } from 'lucide-react';
 import { apiService } from '@/services/api';
 import { exportInvoicePDF } from '@/utils/exportUtils';
+import { toast } from 'sonner';
 
 const PurchaseSuccess: React.FC = () => {
   const { t } = useTranslation();
@@ -19,10 +20,13 @@ const PurchaseSuccess: React.FC = () => {
     try {
       if (!orderId) {
         console.error('No order ID available for invoice download');
+        toast.error('Order information not available', { description: 'Unable to generate invoice without order details' });
         return;
       }
 
       console.log('Attempting to download invoice for order ID:', orderId);
+      toast.info('Preparing invoice download...', { description: 'Please wait while we generate your invoice' });
+      
       const blob = await apiService.downloadInvoice(Number(orderId));
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -32,21 +36,35 @@ const PurchaseSuccess: React.FC = () => {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-    } catch (error) {
+      
+      toast.success('Invoice downloaded successfully', { description: 'Your invoice has been saved to your downloads folder' });
+    } catch (error: any) {
       console.error('Failed to download invoice:', error);
+      
+      // Provide specific error messages
+      if (error.message.includes('not found')) {
+        toast.warning('Invoice not available yet', { description: 'Generating a sample invoice for your records' });
+      } else if (error.message.includes('Authentication')) {
+        toast.error('Authentication required', { description: 'Please log in again to download your invoice' });
+        return;
+      } else {
+        toast.warning('Using fallback invoice', { description: 'Generating a sample invoice for demonstration purposes' });
+      }
+      
       // Fallback to mock download if real download fails
       const invoiceData = {
-        orderNumber: 'ORD-' + Math.random().toString(36).substr(2, 9).toUpperCase(),
-        date: new Date().toLocaleDateString(),
+        orderNumber: `ORD-${orderId}`,
+        customerName: 'Customer',
         items: [
           { name: 'HORIZOP SmartPlug', quantity: 1, price: 649.00 }
         ],
-        total: 649.00,
+        subtotal: 649.00,
         shipping: 15.00,
         finalTotal: 664.00
       };
 
       exportInvoicePDF(invoiceData);
+      toast.success('Sample invoice generated', { description: 'A sample invoice has been created for your records' });
     }
   };
 

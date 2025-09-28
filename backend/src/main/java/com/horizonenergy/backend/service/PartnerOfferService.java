@@ -8,7 +8,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -77,27 +76,27 @@ public class PartnerOfferService {
     
     // Get offer by ID
     public Optional<PartnerOffer> getOfferById(Long id) {
-        return partnerOfferRepository.findById(id);
+        return partnerOfferRepository.findByIdWithDetails(id);
     }
     
     // Get offers by partner
     public Page<PartnerOffer> getOffersByPartner(Long partnerId, Pageable pageable) {
-        return partnerOfferRepository.findByPartnerId(partnerId, pageable);
+        return partnerOfferRepository.findByPartnerIdWithDetails(partnerId, pageable);
     }
     
     // Get offers by status
     public Page<PartnerOffer> getOffersByStatus(OfferStatus status, Pageable pageable) {
-        return partnerOfferRepository.findByStatus(status, pageable);
+        return partnerOfferRepository.findByStatusWithDetails(status, pageable);
     }
     
     // Get approved offers for public marketplace
     public Page<PartnerOffer> getApprovedOffers(Pageable pageable) {
-        return partnerOfferRepository.findByStatusAndIsActive(OfferStatus.APPROVED, true, pageable);
+        return partnerOfferRepository.findByStatusAndIsActiveWithDetails(OfferStatus.APPROVED, true, pageable);
     }
     
     // Search offers
     public Page<PartnerOffer> searchOffers(String search, Pageable pageable) {
-        return partnerOfferRepository.searchApprovedOffers(search, pageable);
+        return partnerOfferRepository.searchApprovedOffersWithDetails(search, pageable);
     }
     
     // Get offers by category

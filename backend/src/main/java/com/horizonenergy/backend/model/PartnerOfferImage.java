@@ -2,6 +2,7 @@ package com.horizonenergy.backend.model;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import java.time.LocalDateTime;
 
 @Entity
@@ -14,6 +15,7 @@ public class PartnerOfferImage {
 
     @ManyToOne
     @JoinColumn(name = "offer_id", nullable = false)
+    @JsonBackReference("offer-images")
     private PartnerOffer offer;
 
     @Column(nullable = false)

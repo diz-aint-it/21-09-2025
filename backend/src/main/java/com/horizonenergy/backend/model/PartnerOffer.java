@@ -3,8 +3,8 @@ package com.horizonenergy.backend.model;
 import jakarta.persistence.*;
 import lombok.Data;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonManagedReference;
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -91,12 +91,16 @@ public class PartnerOffer {
     private User approvedBy;
 
     @OneToMany(mappedBy = "offer", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    @JsonIgnoreProperties("offer")
+    @JsonManagedReference("offer-images")
     private List<PartnerOfferImage> images;
 
     @OneToMany(mappedBy = "offer", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    @JsonIgnoreProperties("offer")
+    @JsonManagedReference("offer-inquiries")
     private List<ClientInquiry> inquiries;
+
+    @OneToMany(mappedBy = "offer", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @JsonManagedReference("offer-orders")
+    private List<PartnerOrder> orders;
 
     // Constructors
     public PartnerOffer() {
@@ -178,4 +182,7 @@ public class PartnerOffer {
 
     public List<ClientInquiry> getInquiries() { return inquiries; }
     public void setInquiries(List<ClientInquiry> inquiries) { this.inquiries = inquiries; }
+
+    public List<PartnerOrder> getOrders() { return orders; }
+    public void setOrders(List<PartnerOrder> orders) { this.orders = orders; }
 }

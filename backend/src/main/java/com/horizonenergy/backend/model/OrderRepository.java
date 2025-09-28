@@ -21,13 +21,13 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     long countByStatus(OrderStatus status);
     long countByCreatedAtAfter(LocalDateTime date);
     
-    @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE o.status = 'DELIVERED'")
+    @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE o.paymentStatus IN ('COMPLETED', 'PENDING')")
     BigDecimal getTotalRevenue();
     
-    @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE o.createdAt >= :date AND o.status = 'DELIVERED'")
+    @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM Order o WHERE o.createdAt >= :date AND o.paymentStatus = 'COMPLETED'")
     BigDecimal getRevenueAfter(@Param("date") LocalDateTime date);
     
-    @Query("SELECT COALESCE(AVG(o.totalAmount), 0) FROM Order o WHERE o.status = 'DELIVERED'")
+    @Query("SELECT COALESCE(AVG(o.totalAmount), 0) FROM Order o WHERE o.paymentStatus = 'COMPLETED'")
     BigDecimal getAverageOrderValue();
     
     @Query("SELECT o FROM Order o ORDER BY o.createdAt DESC")

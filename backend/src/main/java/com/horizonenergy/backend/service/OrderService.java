@@ -5,7 +5,6 @@ import com.horizonenergy.backend.model.OrderRepository;
 import com.horizonenergy.backend.model.OrderItemRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -26,6 +25,9 @@ public class OrderService {
     
     @Autowired
     private EmailService emailService;
+    
+    @Autowired
+    private NotificationService notificationService;
 
     public List<Order> getAllOrders() {
         return orderRepository.findAll();
@@ -52,6 +54,8 @@ public class OrderService {
         // Calculate total amount
         BigDecimal totalAmount = BigDecimal.ZERO;
         for (OrderItem item : order.getOrderItems()) {
+            // Ensure bidirectional relationship is set before persisting so cascade does not fail
+            item.setOrder(order);
             Product product = productService.getProductById(item.getProduct().getId()).orElse(null);
             if (product != null) {
                 item.setPrice(product.getPrice());
@@ -64,9 +68,8 @@ public class OrderService {
         // Save order
         Order savedOrder = orderRepository.save(order);
         
-        // Save order items
+        // Save order items (relationship already set). Persist explicitly to ensure IDs are generated
         for (OrderItem item : savedOrder.getOrderItems()) {
-            item.setOrder(savedOrder);
             orderItemRepository.save(item);
         }
         
@@ -90,9 +93,15 @@ public class OrderService {
         Optional<Order> orderOpt = orderRepository.findById(orderId);
         if (orderOpt.isPresent()) {
             Order order = orderOpt.get();
+            OrderStatus oldStatus = order.getStatus();
             order.setStatus(status);
             order.setUpdatedAt(LocalDateTime.now());
-            return orderRepository.save(order);
+            Order savedOrder = orderRepository.save(order);
+            
+            // Create notification for status change
+            createOrderStatusNotification(savedOrder, oldStatus, status);
+            
+            return savedOrder;
         }
         throw new RuntimeException("Order not found with id: " + orderId);
     }
@@ -103,7 +112,12 @@ public class OrderService {
             Order order = orderOpt.get();
             order.setPaymentStatus(paymentStatus);
             order.setUpdatedAt(LocalDateTime.now());
-            return orderRepository.save(order);
+            Order savedOrder = orderRepository.save(order);
+            
+            // Create notification for payment status change
+            createPaymentStatusNotification(savedOrder, paymentStatus);
+            
+            return savedOrder;
         }
         throw new RuntimeException("Order not found with id: " + orderId);
     }
@@ -112,10 +126,22 @@ public class OrderService {
         Optional<Order> orderOpt = orderRepository.findById(orderId);
         if (orderOpt.isPresent()) {
             Order order = orderOpt.get();
+            OrderStatus oldStatus = order.getStatus();
             order.setPaymentStatus(paymentStatus);
             order.setPaymentTransactionId(transactionId);
+            if ("COMPLETED".equalsIgnoreCase(paymentStatus)) {
+                order.setStatus(OrderStatus.CONFIRMED);
+            }
             order.setUpdatedAt(LocalDateTime.now());
-            return orderRepository.save(order);
+            Order savedOrder = orderRepository.save(order);
+            
+            // Create notifications for payment and status changes
+            createPaymentStatusNotification(savedOrder, paymentStatus);
+            if ("COMPLETED".equalsIgnoreCase(paymentStatus)) {
+                createOrderStatusNotification(savedOrder, oldStatus, OrderStatus.CONFIRMED);
+            }
+            
+            return savedOrder;
         }
         throw new RuntimeException("Order not found with id: " + orderId);
     }
@@ -240,5 +266,68 @@ public class OrderService {
 
     public List<Order> getRecentOrders(int limit) {
         return orderRepository.findTop5ByOrderByCreatedAtDesc();
+    }
+
+    public long getCompletedOrderCount() {
+        return orderRepository.countByStatus(OrderStatus.DELIVERED);
+    }
+    
+    private void createOrderStatusNotification(Order order, OrderStatus oldStatus, OrderStatus newStatus) {
+        if (oldStatus == newStatus) return; // No change
+        
+        String title = "Order Status Updated";
+        String message = String.format("Your order #%s status has been updated from %s to %s", 
+                                    order.getOrderNumber(), oldStatus, newStatus);
+        
+        NotificationType type = getNotificationTypeForStatus(newStatus);
+        String actionUrl = "/orders/" + order.getId();
+        
+        notificationService.createNotification(
+            order.getUser(), 
+            title, 
+            message, 
+            type, 
+            actionUrl, 
+            "ORDER", 
+            order.getId()
+        );
+    }
+    
+    private void createPaymentStatusNotification(Order order, String paymentStatus) {
+        String title = "Payment Status Updated";
+        String message = String.format("Payment for order #%s is now %s", 
+                                    order.getOrderNumber(), paymentStatus);
+        
+        NotificationType type = "COMPLETED".equalsIgnoreCase(paymentStatus) ? 
+                              NotificationType.SUCCESS : 
+                              "FAILED".equalsIgnoreCase(paymentStatus) ? 
+                              NotificationType.ERROR : 
+                              NotificationType.INFO;
+        
+        String actionUrl = "/orders/" + order.getId();
+        
+        notificationService.createNotification(
+            order.getUser(), 
+            title, 
+            message, 
+            type, 
+            actionUrl, 
+            "ORDER", 
+            order.getId()
+        );
+    }
+    
+    private NotificationType getNotificationTypeForStatus(OrderStatus status) {
+        switch (status) {
+            case CONFIRMED:
+            case SHIPPED:
+            case DELIVERED:
+                return NotificationType.SUCCESS;
+            case CANCELLED:
+                return NotificationType.ERROR;
+            case PENDING:
+            default:
+                return NotificationType.INFO;
+        }
     }
 }

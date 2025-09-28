@@ -58,6 +58,16 @@ public class ProductService {
         productRepository.deleteById(id);
     }
 
+    public Product updateStock(Long id, Integer stockQuantity) {
+        Optional<Product> productOpt = productRepository.findById(id);
+        if (productOpt.isPresent()) {
+            Product product = productOpt.get();
+            product.setStockQuantity(stockQuantity);
+            return productRepository.save(product);
+        }
+        throw new RuntimeException("Product not found with id: " + id);
+    }
+
     public boolean isProductAvailableForPurchase(Long productId) {
         Optional<Product> product = productRepository.findById(productId);
         return product.isPresent() && 

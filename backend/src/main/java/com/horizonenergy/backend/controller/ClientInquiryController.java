@@ -10,6 +10,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -136,6 +137,29 @@ public class ClientInquiryController {
             return ResponseEntity.ok(inquiries);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
+        }
+    }
+
+    // Convert inquiry to order
+    @PostMapping("/{id}/convert-to-order")
+    public ResponseEntity<?> convertInquiryToOrder(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> request) {
+        try {
+            BigDecimal amount = new BigDecimal(request.get("amount").toString());
+            String projectAddress = request.get("projectAddress").toString();
+            String projectDetails = request.get("projectDetails").toString();
+            
+            PartnerOrder order = clientInquiryService.convertInquiryToOrder(id, amount, projectAddress, projectDetails);
+            
+            Map<String, Object> result = new HashMap<>();
+            result.put("message", "Inquiry converted to order successfully");
+            result.put("order", order);
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("error", "Failed to convert inquiry to order: " + e.getMessage());
+            return ResponseEntity.badRequest().body(error);
         }
     }
 

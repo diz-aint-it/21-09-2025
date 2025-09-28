@@ -7,6 +7,7 @@ import com.itextpdf.html2pdf.HtmlConverter;
 import com.itextpdf.kernel.pdf.PdfWriter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
@@ -20,6 +21,7 @@ public class InvoiceService {
     @Autowired
     private OrderService orderService;
 
+    @Transactional(readOnly = true)
     public byte[] generateInvoicePdf(Long orderId) throws Exception {
         Order order = orderService.getOrderById(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found with id: " + orderId));

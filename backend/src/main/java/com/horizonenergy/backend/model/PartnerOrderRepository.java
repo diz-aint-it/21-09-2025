@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface PartnerOrderRepository extends JpaRepository<PartnerOrder, Long> {
@@ -42,6 +43,47 @@ public interface PartnerOrderRepository extends JpaRepository<PartnerOrder, Long
     // Calculate total commission for platform
     @Query("SELECT COALESCE(SUM(o.commission), 0) FROM PartnerOrder o WHERE o.status IN ('CONFIRMED', 'IN_PROGRESS', 'COMPLETED')")
     BigDecimal calculateTotalCommission();
+    
+    // Optimized queries with fetch joins to prevent N+1 problems
+    @Query("SELECT o FROM PartnerOrder o " +
+           "LEFT JOIN FETCH o.partner p " +
+           "LEFT JOIN FETCH p.user " +
+           "LEFT JOIN FETCH o.client " +
+           "LEFT JOIN FETCH o.offer " +
+           "WHERE o.id = :id")
+    Optional<PartnerOrder> findByIdWithDetails(@Param("id") Long id);
+    
+    @Query("SELECT o FROM PartnerOrder o " +
+           "LEFT JOIN FETCH o.partner p " +
+           "LEFT JOIN FETCH p.user " +
+           "LEFT JOIN FETCH o.client " +
+           "LEFT JOIN FETCH o.offer " +
+           "WHERE o.partner.id = :partnerId")
+    Page<PartnerOrder> findByPartnerIdWithDetails(@Param("partnerId") Long partnerId, Pageable pageable);
+    
+    @Query("SELECT o FROM PartnerOrder o " +
+           "LEFT JOIN FETCH o.partner p " +
+           "LEFT JOIN FETCH p.user " +
+           "LEFT JOIN FETCH o.client " +
+           "LEFT JOIN FETCH o.offer " +
+           "WHERE o.client.id = :clientId")
+    Page<PartnerOrder> findByClientIdWithDetails(@Param("clientId") Long clientId, Pageable pageable);
+    
+    @Query("SELECT o FROM PartnerOrder o " +
+           "LEFT JOIN FETCH o.partner p " +
+           "LEFT JOIN FETCH p.user " +
+           "LEFT JOIN FETCH o.client " +
+           "LEFT JOIN FETCH o.offer " +
+           "WHERE o.status = :status")
+    Page<PartnerOrder> findByStatusWithDetails(@Param("status") PartnerOrderStatus status, Pageable pageable);
+    
+    @Query("SELECT o FROM PartnerOrder o " +
+           "LEFT JOIN FETCH o.partner p " +
+           "LEFT JOIN FETCH p.user " +
+           "LEFT JOIN FETCH o.client " +
+           "LEFT JOIN FETCH o.offer " +
+           "ORDER BY o.createdAt DESC")
+    Page<PartnerOrder> findRecentOrdersWithDetails(Pageable pageable);
     
     // Count orders by status
     long countByStatus(PartnerOrderStatus status);

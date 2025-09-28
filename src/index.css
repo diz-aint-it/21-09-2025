@@ -189,3 +189,30 @@
     }
   }
 }
+
+/* Navbar specific styles */
+@layer components {
+  .navbar-container {
+    @apply flex justify-between items-center h-16 lg:h-20;
+  }
+  
+  .navbar-nav {
+    @apply hidden lg:flex space-x-1 xl:space-x-2 ml-2 flex-1 justify-center max-w-2xl;
+  }
+  
+  .navbar-right {
+    @apply flex items-center space-x-2 lg:space-x-3 flex-shrink-0;
+  }
+  
+  .navbar-item {
+    @apply text-horizop-navy hover:text-horizop-gold font-medium transition-colors duration-200 flex items-center px-3 py-2 rounded-md hover:bg-horizop-gold/10 whitespace-nowrap;
+  }
+  
+  .navbar-dropdown {
+    @apply absolute top-full left-0 mt-2 w-80 bg-white rounded-lg shadow-xl border border-horizop-gold/20 p-4 z-[60];
+  }
+  
+  .navbar-dropdown-simple {
+    @apply absolute top-full left-0 mt-2 w-48 bg-white rounded-lg shadow-xl border border-horizop-gold/20 py-2 z-[60];
+  }
+}

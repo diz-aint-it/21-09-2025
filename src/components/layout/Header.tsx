@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import LanguageSwitcher from '../LanguageSwitcher';
+import NotificationDropdown from '../NotificationDropdown';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -34,6 +35,23 @@ const Header = () => {
   const { getCartCount } = useCart();
   const { user, isAuthenticated, logout } = useAuth();
 
+  // Close dropdowns when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (openDropdown !== null) {
+        setOpenDropdown(null);
+      }
+    };
+
+    if (openDropdown !== null) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [openDropdown]);
+
   const scrollToSuccessStories = () => {
     navigate('/home');
     // Wait for the page to load and then scroll to the section
@@ -60,8 +78,8 @@ const Header = () => {
         {
           groupTitle: t('navigation.businessSolutions'),
           items: [
-            { name: t('navigation.businessEVCharging'), href: '#' },
-            { name: t('navigation.businessSoftwareSolutions'), href: '#' },
+            { name: t('navigation.businessEVCharging'), href: '/business/solutions' },
+            { name: t('navigation.businessSoftwareSolutions'), href: '/business/solutions' },
           ],
         },
         {
@@ -74,7 +92,7 @@ const Header = () => {
           groupTitle: t('navigation.softwareSolutions'),
           items: [
             { name: t('navigation.appForEVDrivers'), href: '/the-app' },
-            { name: t('navigation.businessPortal'), href: '#', onClick: scrollToSuccessStories },
+            { name: t('navigation.businessPortal'), href: '/business/solutions' },
           ],
         },
         {
@@ -89,18 +107,18 @@ const Header = () => {
       key: 'for_businesses',
       title: t('navigation.forBusinesses'), 
       dropdownItems: [
-        { name: t('navigation.solutions'), href: '#' }, 
-        { name: t('navigation.caseStudies'), href: '#' }, 
-        { name: t('navigation.pricing'), href: '#' }
+        { name: t('navigation.solutions'), href: '/business/solutions' }, 
+        { name: t('navigation.caseStudies'), href: '/business/case-studies' }, 
+        { name: t('navigation.pricing'), href: '/business/pricing' }
       ] 
     },
     { 
       key: 'domestic',
       title: t('navigation.domestic'), 
       dropdownItems: [
-        { name: t('navigation.homeCharging'), href: '#' }, 
-        { name: t('navigation.smartDevices'), href: '#' }, 
-        { name: t('navigation.support'), href: '#' }
+        { name: t('navigation.homeCharging'), href: '/domestic/home-charging' }, 
+        { name: t('navigation.smartDevices'), href: '/domestic/smart-devices' }, 
+        { name: t('navigation.support'), href: '/domestic/support' }
       ] 
     },
     {
@@ -109,11 +127,11 @@ const Header = () => {
       dropdownItems: [
         { name: t('navigation.partnerProgram'), href: '/partner-program' },
         { name: 'Partner Marketplace', href: '/partner-marketplace' },
-        { name: t('navigation.resources'), href: '#' },
-        { name: t('navigation.contact'), href: '#' },
+        { name: t('navigation.resources'), href: '/partner/resources' },
+        { name: t('navigation.contact'), href: '/partner/contact' },
       ]
     },
-    { key: 'training', title: t('navigation.training'), dropdownItems: [] },
+    { key: 'training', title: t('navigation.training'), href: '/training' },
     { key: 'store', title: t('navigation.store'), href: '/store' },
     { key: 'the_app', title: t('navigation.theApp'), href: '/the-app' },
   ];
@@ -182,47 +200,50 @@ const Header = () => {
       transition={{ duration: 0.3 }}
       className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-horizop-gold/20 shadow-lg"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-20">
+      <div className="max-w-7xl mx-auto px-2 sm:px-4 lg:px-6">
+        <div className="flex justify-between items-center h-16 lg:h-20">
           {/* Logo */}
-          <div className="flex-shrink-0">
+          <div className="flex-shrink-0 z-50">
             <Link to={logoLink} className="flex items-center">
               <img
                 src="/images/HE_Carr_text.png"
                 alt="HORIZOP ENERGY"
-                className="h-12 w-auto"
+                className="h-8 lg:h-12 w-auto"
               />
             </Link>
           </div>
 
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex space-x-8 ml-12">
-            {navItems.map((item, index) => (
-              <div key={item.key} className="dropdown-container relative">
+          <nav className="hidden lg:flex space-x-1 xl:space-x-2 ml-2 flex-1 justify-center max-w-2xl">
+            {navItems.map((item, index) => {
+              // Hide some items on smaller screens
+              const isHiddenOnSmall = ['training', 'store'].includes(item.key);
+              return (
+              <div key={item.key} className={`dropdown-container relative ${isHiddenOnSmall ? 'hidden xl:block' : ''}`}>
                   {item.href ? (
                     <Link
                       to={item.href}
-                    className="text-horizop-navy hover:text-horizop-gold font-medium transition-colors duration-200 flex items-center"
+                      className="text-horizop-navy hover:text-horizop-gold font-medium transition-colors duration-200 flex items-center px-2 py-2 rounded-md hover:bg-horizop-gold/10 text-sm"
                     >
                       {item.title}
                     </Link>
                   ) : (
                   <button
                     onClick={() => setOpenDropdown(openDropdown === index ? null : index)}
-                    className="text-horizop-navy hover:text-horizop-gold font-medium transition-colors duration-200 flex items-center"
+                    className="text-horizop-navy hover:text-horizop-gold font-medium transition-colors duration-200 flex items-center px-2 py-2 rounded-md hover:bg-horizop-gold/10 whitespace-nowrap text-sm"
                   >
-                      {item.title}
+                    {item.title}
                     {openDropdown === index ? (
-                      <ChevronUp className="ml-1 h-4 w-4" />
+                      <ChevronUp className="ml-1 h-4 w-4 flex-shrink-0" />
                     ) : (
-                      <ChevronDown className="ml-1 h-4 w-4" />
+                      <ChevronDown className="ml-1 h-4 w-4 flex-shrink-0" />
                     )}
                   </button>
                   )}
 
                 {/* Dropdown Menu */}
                 {item.dropdown && openDropdown === index && (
-                  <div className="absolute top-full left-0 mt-2 w-80 bg-white rounded-lg shadow-xl border border-horizop-gold/20 p-4 z-50">
+                  <div className="absolute top-full left-0 mt-2 w-80 bg-white rounded-lg shadow-xl border border-horizop-gold/20 p-4 z-[60]">
                     <div className="grid grid-cols-2 gap-4">
                       {item.dropdown.map((group, groupIndex) => (
                         <div key={groupIndex}>
@@ -261,7 +282,7 @@ const Header = () => {
 
                 {/* Simple Dropdown */}
                 {item.dropdownItems && openDropdown === index && (
-                  <div className="absolute top-full left-0 mt-2 w-48 bg-white rounded-lg shadow-xl border border-horizop-gold/20 py-2 z-50">
+                  <div className="absolute top-full left-0 mt-2 w-48 bg-white rounded-lg shadow-xl border border-horizop-gold/20 py-2 z-[60]">
                     {item.dropdownItems.map((dropdownItem, dropdownIndex) => (
                             <Link
                         key={dropdownIndex}
@@ -274,50 +295,39 @@ const Header = () => {
                   </div>
                   )}
                 </div>
-              ))}
+              );
+            })}
             </nav>
 
-          {/* Right side - Cart, Language, User */}
-            <div className="flex items-center space-x-6">
-            {/* Cart */}
-            <Link 
-              to={getCartCount() > 0 ? "/cart" : "/store"} 
-              className="relative p-2 text-horizop-navy hover:text-horizop-gold transition-colors"
-            >
-              <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-                <circle cx="9" cy="21" r="1" />
-                <circle cx="15" cy="21" r="1" />
-              </svg>
-              {getCartCount() > 0 && (
-                <span className="absolute -top-1 -right-1 bg-horizop-gold text-horizop-navy text-xs rounded-full h-5 w-5 flex items-center justify-center font-bold">
-                  {getCartCount()}
-                </span>
-              )}
-            </Link>
+          {/* Right side - Language, User */}
+            <div className="flex items-center space-x-2 lg:space-x-3 flex-shrink-0">
+
+            {/* Notifications */}
+            {isAuthenticated && <div className="flex-shrink-0"><NotificationDropdown /></div>}
 
             {/* Language Switcher */}
-            <LanguageSwitcher />
+            <div className="flex-shrink-0"><LanguageSwitcher /></div>
 
             {/* User Menu */}
             {isAuthenticated ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="flex items-center gap-3 text-horizop-navy hover:text-horizop-gold px-3 py-2">
-                    <User className="h-5 w-5 flex-shrink-0" />
-                    <div className="hidden md:flex flex-col items-start">
-                      <span className="text-sm font-medium leading-none">{user?.firstName}</span>
-                      <Badge className={`${getRoleBadgeColor(user?.role || '')} text-xs mt-1`}>
-                        {getRoleDisplayName(user?.role || '')}
-                      </Badge>
-                    </div>
-                    <div className="md:hidden">
-                      <Badge className={getRoleBadgeColor(user?.role || '')}>
-                        {getRoleDisplayName(user?.role || '')}
-                      </Badge>
-                    </div>
-                  </Button>
-                </DropdownMenuTrigger>
+              <div className="flex-shrink-0">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="flex items-center gap-1.5 text-horizop-navy hover:text-horizop-gold px-1.5 py-1.5 min-w-0">
+                      <User className="h-4 w-4 flex-shrink-0" />
+                      <div className="hidden xl:flex flex-col items-start min-w-0">
+                        <span className="text-xs font-medium leading-none truncate max-w-16">{user?.firstName}</span>
+                        <Badge className={`${getRoleBadgeColor(user?.role || '')} text-xs mt-0.5 truncate px-1 py-0`}>
+                          {getRoleDisplayName(user?.role || '')}
+                        </Badge>
+                      </div>
+                      <div className="xl:hidden">
+                        <Badge className={`${getRoleBadgeColor(user?.role || '')} text-xs px-1 py-0`}>
+                          {getRoleDisplayName(user?.role || '')}
+                        </Badge>
+                      </div>
+                    </Button>
+                  </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuLabel>
                     <div className="flex flex-col space-y-1">
@@ -367,26 +377,31 @@ const Header = () => {
                     Logout
                   </DropdownMenuItem>
                 </DropdownMenuContent>
-              </DropdownMenu>
+                </DropdownMenu>
+              </div>
             ) : (
-              <Link to="/login">
-                <Button className="bg-horizop-gold text-horizop-navy hover:bg-horizop-navy hover:text-horizop-gold">
-                  Sign In
-                </Button>
-              </Link>
+              <div className="flex-shrink-0">
+                <Link to="/login">
+                  <Button className="bg-horizop-gold text-horizop-navy hover:bg-horizop-navy hover:text-horizop-gold whitespace-nowrap text-sm px-3 py-1.5">
+                    Sign In
+                  </Button>
+                </Link>
+              </div>
             )}
 
             {/* Mobile menu button */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2 text-horizop-navy hover:text-horizop-gold transition-colors"
-            >
-              {mobileMenuOpen ? (
-                <X className="h-6 w-6" />
-              ) : (
-                <Menu className="h-6 w-6" />
-              )}
+            <div className="flex-shrink-0 lg:hidden">
+              <button
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="p-2 text-horizop-navy hover:text-horizop-gold transition-colors rounded-md hover:bg-horizop-gold/10"
+              >
+                {mobileMenuOpen ? (
+                  <X className="h-6 w-6" />
+                ) : (
+                  <Menu className="h-6 w-6" />
+                )}
               </button>
+            </div>
           </div>
         </div>
       </div>
@@ -482,6 +497,11 @@ const Header = () => {
                         {getRoleDisplayName(user?.role || '')}
                       </Badge>
                     </div>
+                  </div>
+                  
+                  {/* Mobile Notifications */}
+                  <div className="mb-4">
+                    <NotificationDropdown />
                   </div>
                   <div className="space-y-2">
                     <Link

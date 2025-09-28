@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -25,10 +26,28 @@ public class ClientInquiryService {
     @Autowired
     private UserService userService;
     
+    @Autowired
+    private PartnerOrderService partnerOrderService;
+    
     // Create a new inquiry
     public ClientInquiry createInquiry(ClientInquiry inquiry) {
         inquiry.setCreatedAt(LocalDateTime.now());
         inquiry.setStatus(InquiryStatus.NEW);
+        
+        // Load the offer and client if only IDs are provided
+        if (inquiry.getOffer() != null && inquiry.getOffer().getId() != null) {
+            PartnerOffer offer = partnerOfferService.getOfferById(inquiry.getOffer().getId())
+                    .orElseThrow(() -> new RuntimeException("Offer not found with id: " + inquiry.getOffer().getId()));
+            inquiry.setOffer(offer);
+        }
+        
+        if (inquiry.getClient() != null && inquiry.getClient().getId() != null) {
+            User client = userService.getUserById(inquiry.getClient().getId());
+            if (client == null) {
+                throw new RuntimeException("User not found with id: " + inquiry.getClient().getId());
+            }
+            inquiry.setClient(client);
+        }
         
         // Increment inquiry count on the offer
         partnerOfferService.incrementInquiryCount(inquiry.getOffer().getId());
@@ -171,5 +190,40 @@ public class ClientInquiryService {
     
     public long getInquiriesCountByPartner(Long partnerId, InquiryStatus status) {
         return clientInquiryRepository.countByPartnerIdAndStatus(partnerId, status);
+    }
+    
+    // Convert inquiry to order
+    public PartnerOrder convertInquiryToOrder(Long inquiryId, BigDecimal amount, String projectAddress, String projectDetails) {
+        ClientInquiry inquiry = clientInquiryRepository.findById(inquiryId)
+                .orElseThrow(() -> new RuntimeException("Inquiry not found with id: " + inquiryId));
+        
+        if (inquiry.getStatus() != InquiryStatus.QUOTED) {
+            throw new RuntimeException("Inquiry must be in QUOTED status to convert to order");
+        }
+        
+        // Create new partner order
+        PartnerOrder order = new PartnerOrder();
+        order.setPartner(inquiry.getOffer().getPartner());
+        order.setClient(inquiry.getClient());
+        order.setOffer(inquiry.getOffer());
+        order.setTitle("Order for " + inquiry.getSubject());
+        order.setDescription(inquiry.getMessage());
+        order.setAmount(amount);
+        order.setProjectAddress(projectAddress);
+        order.setProjectDetails(projectDetails);
+        order.setClientNotes(inquiry.getMessage()); // Use inquiry message as client notes
+        order.setStatus(PartnerOrderStatus.PENDING);
+        
+        // Calculate commission (5% of order amount)
+        BigDecimal commission = amount.multiply(new BigDecimal("0.05"));
+        order.setCommission(commission);
+        
+        // Update inquiry status
+        inquiry.setStatus(InquiryStatus.APPROVED);
+        inquiry.setUpdatedAt(LocalDateTime.now());
+        
+        // Save both inquiry and order
+        clientInquiryRepository.save(inquiry);
+        return partnerOrderService.createOrder(order);
     }
 }

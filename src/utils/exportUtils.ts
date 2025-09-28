@@ -10,6 +10,15 @@ declare module 'jspdf' {
   }
 }
 
+// Ensure autoTable is available
+const ensureAutoTable = (doc: jsPDF) => {
+  if (!(doc as any).autoTable) {
+    console.warn('autoTable plugin not loaded, using fallback table generation');
+    return false;
+  }
+  return true;
+};
+
 export interface ExportData {
   title: string;
   headers: string[];
@@ -76,6 +85,22 @@ export const exportToExcel = (data: ExportData) => {
   const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   
   saveAs(blob, `${data.filename}.xlsx`);
+};
+
+// Simple CSV export utility
+export const exportToCSV = (data: ExportData) => {
+  const escape = (value: any) => {
+    const str = value === null || value === undefined ? '' : String(value);
+    if (/[",\n]/.test(str)) {
+      return '"' + str.replace(/"/g, '""') + '"';
+    }
+    return str;
+  };
+  const headerLine = data.headers.map(escape).join(',');
+  const rowLines = data.rows.map(row => row.map(escape).join(',')).join('\n');
+  const csvContent = headerLine + '\n' + rowLines;
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  saveAs(blob, `${data.filename}.csv`);
 };
 
 export const exportProductComparisonPDF = (products: any[], features: string[]) => {
@@ -184,36 +209,69 @@ export const exportInvoicePDF = (invoiceData: any) => {
   doc.text(`Date: ${new Date().toLocaleDateString()}`, 14, 82);
   doc.text(`Customer: ${invoiceData.customerName || 'N/A'}`, 14, 89);
   
-  // Add items table
-  const tableData = invoiceData.items?.map((item: any) => [
-    item.name || 'Product',
-    item.quantity || 1,
-    `$${item.price?.toFixed(2) || '0.00'}`,
-    `$${((item.quantity || 1) * (item.price || 0)).toFixed(2)}`
-  ]) || [];
-  
-  (doc as any).autoTable({
-    head: [['Item', 'Qty', 'Price', 'Total']],
-    body: tableData,
-    startY: 100,
-    styles: {
-      fontSize: 10,
-      cellPadding: 4,
-    },
-    headStyles: {
-      fillColor: [41, 128, 185],
-      textColor: 255,
-      fontStyle: 'bold',
-    },
-  });
-  
-  // Add totals
-  const finalY = (doc as any).lastAutoTable.finalY + 20;
-  doc.setFontSize(12);
-  doc.text(`Subtotal: $${invoiceData.subtotal?.toFixed(2) || '0.00'}`, 120, finalY);
-  doc.text(`Shipping: $${invoiceData.shipping?.toFixed(2) || '0.00'}`, 120, finalY + 8);
-  doc.setFont(undefined, 'bold');
-  doc.text(`Total: $${invoiceData.finalTotal?.toFixed(2) || '0.00'}`, 120, finalY + 16);
+  // Check if autoTable is available
+  if (ensureAutoTable(doc)) {
+    // Add items table using autoTable
+    const tableData = invoiceData.items?.map((item: any) => [
+      item.name || 'Product',
+      item.quantity || 1,
+      `$${item.price?.toFixed(2) || '0.00'}`,
+      `$${((item.quantity || 1) * (item.price || 0)).toFixed(2)}`
+    ]) || [];
+    
+    (doc as any).autoTable({
+      head: [['Item', 'Qty', 'Price', 'Total']],
+      body: tableData,
+      startY: 100,
+      styles: {
+        fontSize: 10,
+        cellPadding: 4,
+      },
+      headStyles: {
+        fillColor: [41, 128, 185],
+        textColor: 255,
+        fontStyle: 'bold',
+      },
+    });
+    
+    // Add totals
+    const finalY = (doc as any).lastAutoTable.finalY + 20;
+    doc.setFontSize(12);
+    doc.text(`Subtotal: $${invoiceData.subtotal?.toFixed(2) || '0.00'}`, 120, finalY);
+    doc.text(`Shipping: $${invoiceData.shipping?.toFixed(2) || '0.00'}`, 120, finalY + 8);
+    doc.setFont(undefined, 'bold');
+    doc.text(`Total: $${invoiceData.finalTotal?.toFixed(2) || '0.00'}`, 120, finalY + 16);
+  } else {
+    // Fallback: simple text-based table
+    let yPosition = 100;
+    doc.setFontSize(12);
+    doc.setFont(undefined, 'bold');
+    doc.text('Item', 14, yPosition);
+    doc.text('Qty', 80, yPosition);
+    doc.text('Price', 100, yPosition);
+    doc.text('Total', 140, yPosition);
+    
+    yPosition += 10;
+    doc.setFont(undefined, 'normal');
+    doc.setFontSize(10);
+    
+    // Add items
+    invoiceData.items?.forEach((item: any) => {
+      doc.text(item.name || 'Product', 14, yPosition);
+      doc.text((item.quantity || 1).toString(), 80, yPosition);
+      doc.text(`$${item.price?.toFixed(2) || '0.00'}`, 100, yPosition);
+      doc.text(`$${((item.quantity || 1) * (item.price || 0)).toFixed(2)}`, 140, yPosition);
+      yPosition += 8;
+    });
+    
+    // Add totals
+    yPosition += 10;
+    doc.setFontSize(12);
+    doc.text(`Subtotal: $${invoiceData.subtotal?.toFixed(2) || '0.00'}`, 120, yPosition);
+    doc.text(`Shipping: $${invoiceData.shipping?.toFixed(2) || '0.00'}`, 120, yPosition + 8);
+    doc.setFont(undefined, 'bold');
+    doc.text(`Total: $${invoiceData.finalTotal?.toFixed(2) || '0.00'}`, 120, yPosition + 16);
+  }
   
   doc.save(`invoice-${invoiceData.orderNumber}.pdf`);
 };

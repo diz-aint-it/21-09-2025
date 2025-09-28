@@ -166,7 +166,7 @@ public class Partner {
     private List<PartnerOffer> offers;
 
     @OneToMany(mappedBy = "partner", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    @JsonIgnoreProperties("partner")
+    @JsonManagedReference("partner-orders")
     private List<PartnerOrder> orders;
 
     // ClientInquiry relationship is through PartnerOffer, not direct

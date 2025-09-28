@@ -15,6 +15,7 @@ import com.horizonenergy.backend.service.QuoteService;
 import com.horizonenergy.backend.service.ReservationService;
 import com.horizonenergy.backend.service.CommentService;
 import com.horizonenergy.backend.service.SupportRequestService;
+import com.horizonenergy.backend.service.PartnerService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -25,12 +26,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.List;
 import java.util.ArrayList;
-import java.time.LocalDateTime;
-import com.horizonenergy.backend.model.Role;
-import com.horizonenergy.backend.model.ShippingType;
 import com.horizonenergy.backend.model.SupportPriority;
 import com.horizonenergy.backend.model.SupportCategory;
-import java.util.Arrays;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -58,6 +55,9 @@ public class AdminController {
     @Autowired
     private SupportRequestService supportRequestService;
 
+    @Autowired
+    private PartnerService partnerService;
+
     // Dashboard Statistics
     @GetMapping("/dashboard/stats")
     public ResponseEntity<Map<String, Object>> getDashboardStats() {
@@ -67,6 +67,7 @@ public class AdminController {
             // Get real data from database
             long totalUsers = userService.getTotalUserCount();
             long totalOrders = orderService.getTotalOrderCount();
+            long totalPartners = partnerService.getTotalPartnerCount();
             long totalProducts = productService.getTotalProductCount();
             long totalQuotes = quoteService.getTotalQuoteCount();
             long totalReservations = reservationService.getTotalReservationCount();
@@ -86,6 +87,7 @@ public class AdminController {
             
             stats.put("totalUsers", totalUsers);
             stats.put("totalOrders", totalOrders);
+            stats.put("totalPartners", totalPartners);
             stats.put("totalProducts", totalProducts);
             stats.put("totalQuotes", totalQuotes);
             stats.put("totalReservations", totalReservations);
@@ -93,6 +95,7 @@ public class AdminController {
             stats.put("totalSupportRequests", totalSupportRequests);
             stats.put("totalRevenue", totalRevenue);
             stats.put("pendingOrders", pendingOrders);
+            stats.put("completedOrders", orderService.getCompletedOrderCount());
             stats.put("pendingQuotes", pendingQuotes);
             stats.put("pendingReservations", pendingReservations);
             stats.put("pendingComments", pendingComments);
@@ -109,10 +112,27 @@ public class AdminController {
 
     // User Management
     @GetMapping("/users")
-    public ResponseEntity<List<User>> getAllUsers() {
+    public ResponseEntity<Map<String, Object>> getAllUsers(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
         try {
             List<User> users = userService.getAllUsers();
-            return ResponseEntity.ok(users);
+            
+            // Simple pagination implementation
+            int start = page * size;
+            int end = Math.min(start + size, users.size());
+            List<User> paginatedUsers = users.subList(start, end);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("content", paginatedUsers);
+            response.put("totalElements", users.size());
+            response.put("totalPages", (int) Math.ceil((double) users.size() / size));
+            response.put("size", size);
+            response.put("number", page);
+            response.put("first", page == 0);
+            response.put("last", page >= (users.size() - 1) / size);
+            
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
@@ -159,10 +179,27 @@ public class AdminController {
 
     // Product Management
     @GetMapping("/products")
-    public ResponseEntity<List<Product>> getAllProducts() {
+    public ResponseEntity<Map<String, Object>> getAllProducts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
         try {
             List<Product> products = productService.getAllActiveProducts();
-            return ResponseEntity.ok(products);
+            
+            // Simple pagination implementation
+            int start = page * size;
+            int end = Math.min(start + size, products.size());
+            List<Product> paginatedProducts = products.subList(start, end);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("content", paginatedProducts);
+            response.put("totalElements", products.size());
+            response.put("totalPages", (int) Math.ceil((double) products.size() / size));
+            response.put("size", size);
+            response.put("number", page);
+            response.put("first", page == 0);
+            response.put("last", page >= (products.size() - 1) / size);
+            
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
@@ -178,12 +215,94 @@ public class AdminController {
         }
     }
 
+    @PostMapping("/products")
+    public ResponseEntity<?> createProduct(@RequestBody Product product) {
+        try {
+            Product savedProduct = productService.createProduct(product);
+            Map<String, Object> response = new HashMap<>();
+            response.put("message", "Product created successfully");
+            response.put("product", savedProduct);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("error", "Failed to create product: " + e.getMessage());
+            return ResponseEntity.badRequest().body(error);
+        }
+    }
+
+    @PutMapping("/products/{id}")
+    public ResponseEntity<?> updateProduct(@PathVariable Long id, @RequestBody Product updatedProduct) {
+        try {
+            Product savedProduct = productService.updateProduct(id, updatedProduct);
+            Map<String, Object> response = new HashMap<>();
+            response.put("message", "Product updated successfully");
+            response.put("product", savedProduct);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("error", "Failed to update product: " + e.getMessage());
+            return ResponseEntity.badRequest().body(error);
+        }
+    }
+
+    @DeleteMapping("/products/{id}")
+    public ResponseEntity<?> deleteProduct(@PathVariable Long id) {
+        try {
+            productService.deleteProduct(id);
+            Map<String, String> response = new HashMap<>();
+            response.put("message", "Product deleted successfully");
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("error", "Failed to delete product: " + e.getMessage());
+            return ResponseEntity.badRequest().body(error);
+        }
+    }
+
+    @PutMapping("/products/{id}/stock")
+    public ResponseEntity<?> updateProductStock(@PathVariable Long id, @RequestBody Map<String, Integer> request) {
+        try {
+            Integer stockQuantity = request.get("stockQuantity");
+            if (stockQuantity == null) {
+                Map<String, String> error = new HashMap<>();
+                error.put("error", "Stock quantity is required");
+                return ResponseEntity.badRequest().body(error);
+            }
+            Product updatedProduct = productService.updateStock(id, stockQuantity);
+            Map<String, Object> response = new HashMap<>();
+            response.put("message", "Product stock updated successfully");
+            response.put("product", updatedProduct);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("error", "Failed to update product stock: " + e.getMessage());
+            return ResponseEntity.badRequest().body(error);
+        }
+    }
+
     // Order Management
     @GetMapping("/orders")
-    public ResponseEntity<List<Order>> getAllOrders() {
+    public ResponseEntity<Map<String, Object>> getAllOrders(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
         try {
             List<Order> orders = orderService.getAllOrders();
-            return ResponseEntity.ok(orders);
+            
+            // Simple pagination implementation
+            int start = page * size;
+            int end = Math.min(start + size, orders.size());
+            List<Order> paginatedOrders = orders.subList(start, end);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("content", paginatedOrders);
+            response.put("totalElements", orders.size());
+            response.put("totalPages", (int) Math.ceil((double) orders.size() / size));
+            response.put("size", size);
+            response.put("number", page);
+            response.put("first", page == 0);
+            response.put("last", page >= (orders.size() - 1) / size);
+            
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
@@ -252,10 +371,27 @@ public class AdminController {
 
     // Quote Management
     @GetMapping("/quotes")
-    public ResponseEntity<List<Quote>> getAllQuotes() {
+    public ResponseEntity<Map<String, Object>> getAllQuotes(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
         try {
             List<Quote> quotes = quoteService.getAllQuotes();
-            return ResponseEntity.ok(quotes);
+            
+            // Simple pagination implementation
+            int start = page * size;
+            int end = Math.min(start + size, quotes.size());
+            List<Quote> paginatedQuotes = quotes.subList(start, end);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("content", paginatedQuotes);
+            response.put("totalElements", quotes.size());
+            response.put("totalPages", (int) Math.ceil((double) quotes.size() / size));
+            response.put("size", size);
+            response.put("number", page);
+            response.put("first", page == 0);
+            response.put("last", page >= (quotes.size() - 1) / size);
+            
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
@@ -288,10 +424,27 @@ public class AdminController {
 
     // Reservation Management
     @GetMapping("/reservations")
-    public ResponseEntity<List<Reservation>> getAllReservations() {
+    public ResponseEntity<Map<String, Object>> getAllReservations(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
         try {
             List<Reservation> reservations = reservationService.getAllReservations();
-            return ResponseEntity.ok(reservations);
+            
+            // Simple pagination implementation
+            int start = page * size;
+            int end = Math.min(start + size, reservations.size());
+            List<Reservation> paginatedReservations = reservations.subList(start, end);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("content", paginatedReservations);
+            response.put("totalElements", reservations.size());
+            response.put("totalPages", (int) Math.ceil((double) reservations.size() / size));
+            response.put("size", size);
+            response.put("number", page);
+            response.put("first", page == 0);
+            response.put("last", page >= (reservations.size() - 1) / size);
+            
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
@@ -324,10 +477,27 @@ public class AdminController {
 
     // Comment Management
     @GetMapping("/comments")
-    public ResponseEntity<List<Comment>> getAllComments() {
+    public ResponseEntity<Map<String, Object>> getAllComments(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
         try {
             List<Comment> comments = commentService.getAllComments();
-            return ResponseEntity.ok(comments);
+            
+            // Simple pagination implementation
+            int start = page * size;
+            int end = Math.min(start + size, comments.size());
+            List<Comment> paginatedComments = comments.subList(start, end);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("content", paginatedComments);
+            response.put("totalElements", comments.size());
+            response.put("totalPages", (int) Math.ceil((double) comments.size() / size));
+            response.put("size", size);
+            response.put("number", page);
+            response.put("first", page == 0);
+            response.put("last", page >= (comments.size() - 1) / size);
+            
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
@@ -383,10 +553,27 @@ public class AdminController {
 
     // Support Request Management
     @GetMapping("/support-requests")
-    public ResponseEntity<List<SupportRequest>> getAllSupportRequests() {
+    public ResponseEntity<Map<String, Object>> getAllSupportRequests(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
         try {
             List<SupportRequest> supportRequests = supportRequestService.getAllSupportRequests();
-            return ResponseEntity.ok(supportRequests);
+            
+            // Simple pagination implementation
+            int start = page * size;
+            int end = Math.min(start + size, supportRequests.size());
+            List<SupportRequest> paginatedSupportRequests = supportRequests.subList(start, end);
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("content", paginatedSupportRequests);
+            response.put("totalElements", supportRequests.size());
+            response.put("totalPages", (int) Math.ceil((double) supportRequests.size() / size));
+            response.put("size", size);
+            response.put("number", page);
+            response.put("first", page == 0);
+            response.put("last", page >= (supportRequests.size() - 1) / size);
+            
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
@@ -506,6 +693,7 @@ public class AdminController {
             // Get real data from database
             long totalUsers = userService.getTotalUserCount();
             long totalOrders = orderService.getTotalOrderCount();
+            long totalPartners = partnerService.getTotalPartnerCount();
             long totalProducts = productService.getTotalProductCount();
             long totalQuotes = quoteService.getTotalQuoteCount();
             long totalReservations = reservationService.getTotalReservationCount();
@@ -525,6 +713,7 @@ public class AdminController {
             
             stats.put("totalUsers", totalUsers);
             stats.put("totalOrders", totalOrders);
+            stats.put("totalPartners", totalPartners);
             stats.put("totalProducts", totalProducts);
             stats.put("totalQuotes", totalQuotes);
             stats.put("totalReservations", totalReservations);
@@ -532,6 +721,7 @@ public class AdminController {
             stats.put("totalSupportRequests", totalSupportRequests);
             stats.put("totalRevenue", totalRevenue);
             stats.put("pendingOrders", pendingOrders);
+            stats.put("completedOrders", orderService.getCompletedOrderCount());
             stats.put("pendingQuotes", pendingQuotes);
             stats.put("pendingReservations", pendingReservations);
             stats.put("pendingComments", pendingComments);

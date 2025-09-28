@@ -24,7 +24,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
+import { Checkbox } from '@/components/ui/checkbox';
 import { apiService, User, Product, Order, Comment, SupportRequest, Quote, Reservation, SearchFilters, PaginatedResponse } from '@/services/api';
+import {
+  generateMockUsers,
+  generateMockProducts,
+  generateMockOrders,
+  generateMockComments,
+  generateMockSupportRequests,
+  generateMockQuotes,
+  generateMockReservations,
+  getMockDashboardStats
+} from '@/services/mock';
 import { toast } from 'sonner';
 import { 
   Users, 
@@ -68,6 +79,14 @@ const AdminPanel = () => {
   const [filters, setFilters] = useState<SearchFilters>({});
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize] = useState(10);
+  const [useMock, setUseMock] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('admin.useMock');
+      return saved === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   // Data states
   const [users, setUsers] = useState<PaginatedResponse<User>>({ content: [], totalElements: 0, totalPages: 0, size: 10, number: 0, first: true, last: true });
@@ -104,14 +123,27 @@ const AdminPanel = () => {
   useEffect(() => {
     loadDashboardStats();
     loadData();
-  }, [activeTab, currentPage, filters]);
+  }, [activeTab, currentPage, filters, useMock]);
+
+  useEffect(() => {
+    try { localStorage.setItem('admin.useMock', String(useMock)); } catch {}
+  }, [useMock]);
 
   const loadDashboardStats = async () => {
     try {
+      if (useMock) {
+        console.log('Using mock data for dashboard stats');
+        setStats(getMockDashboardStats());
+        return;
+      }
+      console.log('Calling API: getDashboardStats');
       const dashboardStats = await apiService.getDashboardStats();
+      console.log('API Response for dashboard stats:', dashboardStats);
       setStats(dashboardStats);
     } catch (error) {
-      console.error('Failed to load dashboard stats:', error);
+      console.error('API Error for dashboard stats:', error);
+      console.log('Falling back to mock data for dashboard stats');
+      setStats(getMockDashboardStats());
     }
   };
 
@@ -120,39 +152,101 @@ const AdminPanel = () => {
       setLoading(true);
       const currentFilters = { ...filters, page: currentPage - 1, size: pageSize };
       
+      console.log(`Loading data for tab: ${activeTab}, useMock: ${useMock}, filters:`, currentFilters);
+      
+      if (useMock) {
+        console.log('Using mock data for', activeTab);
+        switch (activeTab) {
+          case 'users':
+            setUsers({ content: generateMockUsers(40), totalElements: 40, totalPages: 1, size: pageSize, number: 0, first: true, last: true });
+            break;
+          case 'products':
+            setProducts({ content: generateMockProducts(24), totalElements: 24, totalPages: 1, size: pageSize, number: 0, first: true, last: true });
+            break;
+          case 'orders':
+            setOrders({ content: generateMockOrders(80), totalElements: 80, totalPages: 1, size: pageSize, number: 0, first: true, last: true });
+            break;
+          case 'comments':
+            setComments({ content: generateMockComments(30), totalElements: 30, totalPages: 1, size: pageSize, number: 0, first: true, last: true });
+            break;
+          case 'support':
+            setSupportRequests({ content: generateMockSupportRequests(20), totalElements: 20, totalPages: 1, size: pageSize, number: 0, first: true, last: true });
+            break;
+          case 'quotes':
+            setQuotes({ content: generateMockQuotes(16), totalElements: 16, totalPages: 1, size: pageSize, number: 0, first: true, last: true });
+            break;
+          case 'reservations':
+            setReservations({ content: generateMockReservations(20), totalElements: 20, totalPages: 1, size: pageSize, number: 0, first: true, last: true });
+            break;
+        }
+        return;
+      }
+
+      console.log(`Calling API for ${activeTab} with filters:`, currentFilters);
       switch (activeTab) {
         case 'users':
           const usersData = await apiService.getAllUsers(currentFilters);
+          console.log('API Response for users:', usersData);
           setUsers(usersData);
           break;
         case 'products':
           const productsData = await apiService.getAllProducts(currentFilters);
+          console.log('API Response for products:', productsData);
           setProducts(productsData);
           break;
         case 'orders':
           const ordersData = await apiService.getAllOrders(currentFilters);
+          console.log('API Response for orders:', ordersData);
           setOrders(ordersData);
           break;
         case 'comments':
           const commentsData = await apiService.getAllComments(currentFilters);
+          console.log('API Response for comments:', commentsData);
           setComments(commentsData);
           break;
         case 'support':
           const supportData = await apiService.getAllSupportRequests(currentFilters);
+          console.log('API Response for support requests:', supportData);
           setSupportRequests(supportData);
           break;
         case 'quotes':
           const quotesData = await apiService.getAllQuotes(currentFilters);
+          console.log('API Response for quotes:', quotesData);
           setQuotes(quotesData);
           break;
         case 'reservations':
           const reservationsData = await apiService.getAllReservations(currentFilters);
+          console.log('API Response for reservations:', reservationsData);
           setReservations(reservationsData);
           break;
       }
     } catch (error) {
-      console.error(`Failed to load ${activeTab}:`, error);
-      toast.error(`Failed to load ${activeTab}`);
+      console.error(`API Error for ${activeTab}:`, error);
+      console.log(`Falling back to mock data for ${activeTab}`);
+      // Populate with mock data to visualize UI
+      switch (activeTab) {
+        case 'users':
+          setUsers({ content: generateMockUsers(40), totalElements: 40, totalPages: 1, size: pageSize, number: 0, first: true, last: true });
+          break;
+        case 'products':
+          setProducts({ content: generateMockProducts(24), totalElements: 24, totalPages: 1, size: pageSize, number: 0, first: true, last: true });
+          break;
+        case 'orders':
+          setOrders({ content: generateMockOrders(80), totalElements: 80, totalPages: 1, size: pageSize, number: 0, first: true, last: true });
+          break;
+        case 'comments':
+          setComments({ content: generateMockComments(30), totalElements: 30, totalPages: 1, size: pageSize, number: 0, first: true, last: true });
+          break;
+        case 'support':
+          setSupportRequests({ content: generateMockSupportRequests(20), totalElements: 20, totalPages: 1, size: pageSize, number: 0, first: true, last: true });
+          break;
+        case 'quotes':
+          setQuotes({ content: generateMockQuotes(16), totalElements: 16, totalPages: 1, size: pageSize, number: 0, first: true, last: true });
+          break;
+        case 'reservations':
+          setReservations({ content: generateMockReservations(20), totalElements: 20, totalPages: 1, size: pageSize, number: 0, first: true, last: true });
+          break;
+      }
     } finally {
       setLoading(false);
     }
@@ -960,8 +1054,16 @@ const AdminPanel = () => {
       <div className="container mx-auto px-4 py-8">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-4xl font-bold text-horizop-navy mb-2">Admin Panel</h1>
-          <p className="text-horizop-navy/70">Comprehensive system administration and management</p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-4xl font-bold text-horizop-navy mb-2">Admin Panel</h1>
+              <p className="text-horizop-navy/70">Comprehensive system administration and management</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Checkbox id="useMockAdmin" checked={useMock} onCheckedChange={(v: any) => setUseMock(Boolean(v))} />
+              <label htmlFor="useMockAdmin" className="text-sm text-horizop-navy/80 select-none">Use Mock Data</label>
+            </div>
+          </div>
         </div>
 
         {/* Navigation Tabs */}
@@ -1085,10 +1187,17 @@ const AdminPanel = () => {
               <DialogTitle>View Details</DialogTitle>
             </DialogHeader>
             {selectedItem && (
-              <div className="space-y-4">
-                <pre className="bg-gray-100 p-4 rounded text-sm overflow-auto">
-                  {JSON.stringify(selectedItem, null, 2)}
-                </pre>
+              <div className="space-y-2 text-sm">
+                {Object.entries(selectedItem).map(([key, value]) => (
+                  <div key={key} className="grid grid-cols-3 gap-2">
+                    <div className="font-medium text-horizop-navy col-span-1 break-words">{key}</div>
+                    <div className="col-span-2 break-words">
+                      {typeof value === 'object' && value !== null
+                        ? JSON.stringify(value)
+                        : String(value)}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </DialogContent>

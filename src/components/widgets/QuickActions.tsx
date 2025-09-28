@@ -94,7 +94,6 @@ export const getAdminQuickActions = (handlers: {
   onViewApplications: () => void;
   onViewAnalytics: () => void;
   onExportData: () => void;
-  onSystemSettings: () => void;
 }): QuickAction[] => [
   {
     id: 'create-user',
@@ -129,14 +128,6 @@ export const getAdminQuickActions = (handlers: {
     onClick: handlers.onExportData,
     variant: 'outline'
   },
-  {
-    id: 'settings',
-    label: 'Settings',
-    description: 'System configuration',
-    icon: <Settings className="h-4 w-4" />,
-    onClick: handlers.onSystemSettings,
-    variant: 'ghost'
-  }
 ];
 
 export const getPartnerQuickActions = (handlers: {

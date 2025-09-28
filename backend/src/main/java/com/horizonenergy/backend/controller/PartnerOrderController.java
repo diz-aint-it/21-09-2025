@@ -1,7 +1,9 @@
 package com.horizonenergy.backend.controller;
 
 import com.horizonenergy.backend.model.*;
+import com.horizonenergy.backend.dto.PartnerOrderResponse;
 import com.horizonenergy.backend.service.PartnerOrderService;
+import com.horizonenergy.backend.util.DTOConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -11,10 +13,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/partner-orders")
@@ -39,17 +40,48 @@ public class PartnerOrderController {
             return ResponseEntity.badRequest().body(error);
         }
     }
+    
+    // Create order from IDs (simplified API)
+    @PostMapping("/create")
+    public ResponseEntity<?> createOrderFromIds(@RequestBody Map<String, Object> orderData) {
+        try {
+            Long partnerId = Long.valueOf(orderData.get("partner").toString());
+            Long clientId = Long.valueOf(orderData.get("client").toString());
+            Long offerId = orderData.get("offer") != null ? Long.valueOf(orderData.get("offer").toString()) : null;
+            String title = orderData.get("title").toString();
+            String description = orderData.get("description").toString();
+            BigDecimal amount = new BigDecimal(orderData.get("amount").toString());
+            String projectAddress = orderData.get("projectAddress") != null ? orderData.get("projectAddress").toString() : null;
+            String projectDetails = orderData.get("projectDetails") != null ? orderData.get("projectDetails").toString() : null;
+            String clientNotes = orderData.get("clientNotes") != null ? orderData.get("clientNotes").toString() : null;
+            
+            PartnerOrder createdOrder = partnerOrderService.createOrderFromIds(
+                partnerId, clientId, offerId, title, description, amount, 
+                projectAddress, projectDetails, clientNotes
+            );
+            
+            Map<String, Object> response = new HashMap<>();
+            response.put("message", "Order created successfully");
+            response.put("order", createdOrder);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, String> error = new HashMap<>();
+            error.put("error", "Failed to create order: " + e.getMessage());
+            return ResponseEntity.badRequest().body(error);
+        }
+    }
 
     // Get orders by partner
     @GetMapping("/partner/{partnerId}")
-    public ResponseEntity<Page<PartnerOrder>> getOrdersByPartner(
+    public ResponseEntity<Page<PartnerOrderResponse>> getOrdersByPartner(
             @PathVariable Long partnerId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         try {
             Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
             Page<PartnerOrder> orders = partnerOrderService.getOrdersByPartner(partnerId, pageable);
-            return ResponseEntity.ok(orders);
+            Page<PartnerOrderResponse> response = orders.map(DTOConverter::convertToPartnerOrderResponse);
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
@@ -57,14 +89,15 @@ public class PartnerOrderController {
 
     // Get orders by client
     @GetMapping("/client/{clientId}")
-    public ResponseEntity<Page<PartnerOrder>> getOrdersByClient(
+    public ResponseEntity<Page<PartnerOrderResponse>> getOrdersByClient(
             @PathVariable Long clientId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         try {
             Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
             Page<PartnerOrder> orders = partnerOrderService.getOrdersByClient(clientId, pageable);
-            return ResponseEntity.ok(orders);
+            Page<PartnerOrderResponse> response = orders.map(DTOConverter::convertToPartnerOrderResponse);
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
@@ -103,7 +136,7 @@ public class PartnerOrderController {
 
     // Get orders by status
     @GetMapping("/status/{status}")
-    public ResponseEntity<Page<PartnerOrder>> getOrdersByStatus(
+    public ResponseEntity<Page<PartnerOrderResponse>> getOrdersByStatus(
             @PathVariable String status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
@@ -111,7 +144,8 @@ public class PartnerOrderController {
             PartnerOrderStatus orderStatus = PartnerOrderStatus.valueOf(status.toUpperCase());
             Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
             Page<PartnerOrder> orders = partnerOrderService.getOrdersByStatus(orderStatus, pageable);
-            return ResponseEntity.ok(orders);
+            Page<PartnerOrderResponse> response = orders.map(DTOConverter::convertToPartnerOrderResponse);
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
@@ -119,13 +153,14 @@ public class PartnerOrderController {
 
     // Get recent orders
     @GetMapping("/recent")
-    public ResponseEntity<Page<PartnerOrder>> getRecentOrders(
+    public ResponseEntity<Page<PartnerOrderResponse>> getRecentOrders(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         try {
             Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
             Page<PartnerOrder> orders = partnerOrderService.getRecentOrders(pageable);
-            return ResponseEntity.ok(orders);
+            Page<PartnerOrderResponse> response = orders.map(DTOConverter::convertToPartnerOrderResponse);
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }

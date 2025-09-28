@@ -1,112 +1,156 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { toast } from 'sonner';
-import { CheckCircle, XCircle } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { CheckCircle, XCircle, Loader2, ArrowLeft } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import { apiService } from '@/services/api';
 
 const VerifyEmail = () => {
-  const [verificationStatus, setVerificationStatus] = useState<'loading' | 'success' | 'error'>('loading');
-  const [message, setMessage] = useState<string>('');
-  const hasAttemptedRef = useRef(false);
-  const location = useLocation();
+  console.log('VerifyEmail component is rendering');
+  
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { toast } = useToast();
+  const [isVerifying, setIsVerifying] = useState(true);
+  const [verificationStatus, setVerificationStatus] = useState<'success' | 'error' | 'loading'>('loading');
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const token = searchParams.get('token');
+  console.log('Token from URL params:', token);
 
   useEffect(() => {
     const verifyEmail = async () => {
-      // Prevent duplicate requests
-      if (hasAttemptedRef.current) {
-        console.log('Verification already attempted, skipping...');
+      console.log('VerifyEmail component loaded with token:', token);
+      
+      if (!token) {
+        console.log('No token provided');
+        setVerificationStatus('error');
+        setErrorMessage('No verification token provided');
+        setIsVerifying(false);
         return;
       }
-      
-      console.log('Starting verification process...');
-      hasAttemptedRef.current = true;
-      
+
       try {
-        // Get token from URL query parameters
-        const queryParams = new URLSearchParams(location.search);
-        const token = queryParams.get('token');
-
-        if (!token) {
-          console.log('No token found in URL');
-          setVerificationStatus('error');
-          setMessage('Verification token is missing.');
-          return;
-        }
-
-        console.log('Making verification request for token:', token);
-
-        // Call the backend API to verify the email using the API service
-        const data = await apiService.verifyEmail(token);
-
-        console.log('Verification successful');
+        console.log('Attempting to verify email with token:', token);
+        const response = await apiService.verifyEmail(token);
+        console.log('Verification response:', response);
         setVerificationStatus('success');
-        setMessage(data.message || 'Email verified successfully!');
+        toast({
+          title: "Email Verified!",
+          description: "Your email has been successfully verified. You can now log in.",
+        });
       } catch (error: any) {
-        console.error('Verification error:', error);
-        
-        // Check if the error is due to an already used token (which means verification succeeded)
-        if (error.message && error.message.includes('Invalid or expired')) {
-          console.log('Token already used - verification likely succeeded previously');
-          setVerificationStatus('success');
-          setMessage('Email verification completed successfully!');
-        } else {
-          setVerificationStatus('error');
-          setMessage(error.message || 'An error occurred during verification. Please try again later.');
-        }
+        console.error('Email verification error:', error);
+        setVerificationStatus('error');
+        setErrorMessage(error.message || 'Failed to verify email. The token may be invalid or expired.');
+        toast({
+          title: "Verification Failed",
+          description: error.message || 'Failed to verify email. The token may be invalid or expired.',
+          variant: "destructive",
+        });
+      } finally {
+        setIsVerifying(false);
       }
     };
 
     verifyEmail();
-  }, [location.search]);
+  }, [token, toast]);
 
-  const handleNavigate = () => {
+  const handleGoToLogin = () => {
     navigate('/login');
   };
 
+  const handleGoHome = () => {
+    navigate('/');
+  };
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-b from-white via-horizop-ivory to-horizop-gold/10 p-4">
-      <div className="bg-white/90 rounded-2xl border border-horizop-gold/20 shadow-lg p-8 max-w-md w-full text-center">
-        <h1 className="text-3xl font-bold text-horizop-navy mb-6">Email Verification</h1>
-        
-        {verificationStatus === 'loading' && (
-          <div className="flex flex-col items-center justify-center py-8">
-            <div className="w-16 h-16 border-4 border-horizop-gold border-t-transparent rounded-full animate-spin mb-4"></div>
-            <p className="text-horizop-navy/70">Verifying your email...</p>
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-white via-horizop-ivory to-horizop-gold/10 p-4">
+      <Card className="w-full max-w-md">
+        <CardHeader className="text-center">
+          <CardTitle className="text-2xl font-bold text-horizop-navy">
+            Email Verification
+          </CardTitle>
+          <CardDescription>
+            {isVerifying ? 'Verifying your email address...' : 'Email verification complete'}
+          </CardDescription>
+          <div className="text-sm text-gray-500 mt-2">
+            Debug: Token = {token || 'No token'}
           </div>
-        )}
-
-        {verificationStatus === 'success' && (
-          <div className="flex flex-col items-center justify-center py-8">
-            <CheckCircle className="w-16 h-16 text-green-500 mb-4" />
-            <h2 className="text-2xl font-semibold text-horizop-navy mb-2">Verification Successful!</h2>
-            <p className="text-horizop-navy/70 mb-8">{message}</p>
-            <Button 
-              onClick={handleNavigate}
-              className="bg-horizop-gold text-horizop-navy font-bold rounded-full px-8 py-3 shadow hover:bg-horizop-navy hover:text-horizop-gold transition flex items-center gap-2"
-            >
-              <span>Proceed to Login</span>
-              <span className="text-xl">&rarr;</span>
-            </Button>
-          </div>
-        )}
-
-        {verificationStatus === 'error' && (
-          <div className="flex flex-col items-center justify-center py-8">
-            <XCircle className="w-16 h-16 text-red-500 mb-4" />
-            <h2 className="text-2xl font-semibold text-horizop-navy mb-2">Verification Failed</h2>
-            <p className="text-horizop-navy/70 mb-8">{message}</p>
-            <Button 
-              onClick={handleNavigate}
-              className="bg-horizop-gold text-horizop-navy font-bold rounded-full px-8 py-3 shadow hover:bg-horizop-navy hover:text-horizop-gold transition flex items-center gap-2"
-            >
-              <span>Back to Login</span>
-              <span className="text-xl">&rarr;</span>
-            </Button>
-          </div>
-        )}
-      </div>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {isVerifying ? (
+            <div className="flex flex-col items-center space-y-4">
+              <Loader2 className="h-12 w-12 text-horizop-gold animate-spin" />
+              <p className="text-center text-horizop-navy/70">
+                Please wait while we verify your email address...
+              </p>
+            </div>
+          ) : verificationStatus === 'success' ? (
+            <div className="flex flex-col items-center space-y-4">
+              <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
+                <CheckCircle className="h-8 w-8 text-green-600" />
+              </div>
+              <div className="text-center">
+                <h3 className="text-lg font-semibold text-green-800 mb-2">
+                  Email Verified Successfully!
+                </h3>
+                <p className="text-green-700">
+                  Your email address has been verified. You can now log in to your account.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 w-full">
+                <Button 
+                  onClick={handleGoToLogin}
+                  className="flex-1 bg-horizop-gold text-horizop-navy font-bold hover:bg-horizop-navy hover:text-horizop-gold"
+                >
+                  Go to Login
+                </Button>
+                <Button 
+                  onClick={handleGoHome}
+                  variant="outline"
+                  className="flex-1 border-horizop-gold text-horizop-navy hover:bg-horizop-gold"
+                >
+                  Go Home
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center space-y-4">
+              <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
+                <XCircle className="h-8 w-8 text-red-600" />
+              </div>
+              <div className="text-center">
+                <h3 className="text-lg font-semibold text-red-800 mb-2">
+                  Verification Failed
+                </h3>
+                <Alert className="text-left">
+                  <AlertDescription>
+                    {errorMessage}
+                  </AlertDescription>
+                </Alert>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 w-full">
+                <Button 
+                  onClick={handleGoToLogin}
+                  className="flex-1 bg-horizop-gold text-horizop-navy font-bold hover:bg-horizop-navy hover:text-horizop-gold"
+                >
+                  Try Again
+                </Button>
+                <Button 
+                  onClick={handleGoHome}
+                  variant="outline"
+                  className="flex-1 border-horizop-gold text-horizop-navy hover:bg-horizop-gold"
+                >
+                  Go Home
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 };

@@ -3,6 +3,7 @@ package com.horizonenergy.backend.controller;
 import com.horizonenergy.backend.model.*;
 import com.horizonenergy.backend.dto.PartnerOfferResponse;
 import com.horizonenergy.backend.service.PartnerOfferService;
+import com.horizonenergy.backend.util.DTOConverter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -12,7 +13,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -23,50 +23,11 @@ public class PartnerOfferController {
     @Autowired
     private PartnerOfferService partnerOfferService;
     
-    // Utility method to convert PartnerOffer to PartnerOfferResponse (avoids circular references)
-    private PartnerOfferResponse convertToResponse(PartnerOffer offer) {
-        PartnerOfferResponse response = new PartnerOfferResponse();
-        response.setId(offer.getId());
-        response.setTitle(offer.getTitle());
-        response.setDescription(offer.getDescription());
-        response.setShortDescription(offer.getShortDescription());
-        response.setOfferType(offer.getOfferType());
-        response.setCategory(offer.getCategory());
-        response.setPrice(offer.getPrice());
-        response.setPriceType(offer.getPriceType());
-        response.setServiceArea(offer.getServiceArea());
-        response.setAvailability(offer.getAvailability());
-        response.setDeliveryTime(offer.getDeliveryTime());
-        response.setWarrantyPeriod(offer.getWarrantyPeriod());
-        response.setIsActive(offer.getIsActive());
-        response.setStatus(offer.getStatus());
-        response.setAdminNotes(offer.getAdminNotes());
-        response.setRejectionReason(offer.getRejectionReason());
-        response.setViewCount(offer.getViewCount());
-        response.setInquiryCount(offer.getInquiryCount());
-        response.setCreatedAt(offer.getCreatedAt());
-        response.setUpdatedAt(offer.getUpdatedAt());
-        response.setApprovedAt(offer.getApprovedAt());
-        
-        // Partner info (simplified)
-        if (offer.getPartner() != null) {
-            response.setPartnerId(offer.getPartner().getId());
-            response.setPartnerCompanyName(offer.getPartner().getCompanyName());
-            response.setPartnerEmail(offer.getPartner().getEmail());
-        }
-        
-        // Approved by info (simplified)
-        if (offer.getApprovedBy() != null) {
-            response.setApprovedById(offer.getApprovedBy().getId());
-            response.setApprovedByName(offer.getApprovedBy().getFirstName() + " " + offer.getApprovedBy().getLastName());
-        }
-        
-        return response;
-    }
+    // Use DTOConverter for consistent conversion
 
     // Public marketplace endpoints
     @GetMapping("/marketplace")
-    public ResponseEntity<Page<PartnerOffer>> getMarketplaceOffers(
+    public ResponseEntity<Page<PartnerOfferResponse>> getMarketplaceOffers(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
@@ -77,28 +38,30 @@ public class PartnerOfferController {
             Pageable pageable = PageRequest.of(page, size, sort);
             
             Page<PartnerOffer> offers = partnerOfferService.getApprovedOffers(pageable);
-            return ResponseEntity.ok(offers);
+            Page<PartnerOfferResponse> response = offers.map(DTOConverter::convertToPartnerOfferResponse);
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
     }
 
     @GetMapping("/search")
-    public ResponseEntity<Page<PartnerOffer>> searchOffers(
+    public ResponseEntity<Page<PartnerOfferResponse>> searchOffers(
             @RequestParam String query,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size) {
         try {
             Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
             Page<PartnerOffer> offers = partnerOfferService.searchOffers(query, pageable);
-            return ResponseEntity.ok(offers);
+            Page<PartnerOfferResponse> response = offers.map(DTOConverter::convertToPartnerOfferResponse);
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
     }
 
     @GetMapping("/category/{category}")
-    public ResponseEntity<Page<PartnerOffer>> getOffersByCategory(
+    public ResponseEntity<Page<PartnerOfferResponse>> getOffersByCategory(
             @PathVariable String category,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size) {
@@ -106,14 +69,15 @@ public class PartnerOfferController {
             OfferCategory offerCategory = OfferCategory.valueOf(category.toUpperCase());
             Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
             Page<PartnerOffer> offers = partnerOfferService.getOffersByCategory(offerCategory, pageable);
-            return ResponseEntity.ok(offers);
+            Page<PartnerOfferResponse> response = offers.map(DTOConverter::convertToPartnerOfferResponse);
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
     }
 
     @GetMapping("/type/{type}")
-    public ResponseEntity<Page<PartnerOffer>> getOffersByType(
+    public ResponseEntity<Page<PartnerOfferResponse>> getOffersByType(
             @PathVariable String type,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size) {
@@ -121,28 +85,30 @@ public class PartnerOfferController {
             OfferType offerType = OfferType.valueOf(type.toUpperCase());
             Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
             Page<PartnerOffer> offers = partnerOfferService.getOffersByType(offerType, pageable);
-            return ResponseEntity.ok(offers);
+            Page<PartnerOfferResponse> response = offers.map(DTOConverter::convertToPartnerOfferResponse);
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
     }
 
     @GetMapping("/area/{area}")
-    public ResponseEntity<Page<PartnerOffer>> getOffersByServiceArea(
+    public ResponseEntity<Page<PartnerOfferResponse>> getOffersByServiceArea(
             @PathVariable String area,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size) {
         try {
             Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
             Page<PartnerOffer> offers = partnerOfferService.getOffersByServiceArea(area, pageable);
-            return ResponseEntity.ok(offers);
+            Page<PartnerOfferResponse> response = offers.map(DTOConverter::convertToPartnerOfferResponse);
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
     }
 
     @GetMapping("/price-range")
-    public ResponseEntity<Page<PartnerOffer>> getOffersByPriceRange(
+    public ResponseEntity<Page<PartnerOfferResponse>> getOffersByPriceRange(
             @RequestParam Double minPrice,
             @RequestParam Double maxPrice,
             @RequestParam(defaultValue = "0") int page,
@@ -150,19 +116,21 @@ public class PartnerOfferController {
         try {
             Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
             Page<PartnerOffer> offers = partnerOfferService.getOffersByPriceRange(minPrice, maxPrice, pageable);
-            return ResponseEntity.ok(offers);
+            Page<PartnerOfferResponse> response = offers.map(DTOConverter::convertToPartnerOfferResponse);
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
         }
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<PartnerOffer> getOfferById(@PathVariable Long id) {
+    public ResponseEntity<PartnerOfferResponse> getOfferById(@PathVariable Long id) {
         try {
             // Increment view count
             partnerOfferService.incrementViewCount(id);
             
             return partnerOfferService.getOfferById(id)
+                    .map(DTOConverter::convertToPartnerOfferResponse)
                     .map(ResponseEntity::ok)
                     .orElse(ResponseEntity.notFound().build());
         } catch (Exception e) {
@@ -175,7 +143,7 @@ public class PartnerOfferController {
     public ResponseEntity<?> createOffer(@RequestBody PartnerOffer offer) {
         try {
             PartnerOffer createdOffer = partnerOfferService.createOffer(offer);
-            PartnerOfferResponse offerResponse = convertToResponse(createdOffer);
+            PartnerOfferResponse offerResponse = DTOConverter.convertToPartnerOfferResponse(createdOffer);
             
             Map<String, Object> response = new HashMap<>();
             response.put("message", "Offer created successfully");
@@ -192,7 +160,7 @@ public class PartnerOfferController {
     public ResponseEntity<?> updateOffer(@PathVariable Long id, @RequestBody PartnerOffer offerDetails) {
         try {
             PartnerOffer updatedOffer = partnerOfferService.updateOffer(id, offerDetails);
-            PartnerOfferResponse offerResponse = convertToResponse(updatedOffer);
+            PartnerOfferResponse offerResponse = DTOConverter.convertToPartnerOfferResponse(updatedOffer);
             
             Map<String, Object> response = new HashMap<>();
             response.put("message", "Offer updated successfully");

@@ -264,6 +264,7 @@ const Login = () => {
                       placeholder="Enter your email"
                       value={loginEmail}
                       onChange={(e) => setLoginEmail(e.target.value)}
+                      autoComplete="username"
                   required
                       className="mt-2 bg-white border-horizop-gold/40 focus:border-horizop-gold text-horizop-navy"
                 />
@@ -280,6 +281,7 @@ const Login = () => {
                         placeholder="Enter your password"
                         value={loginPassword}
                         onChange={(e) => setLoginPassword(e.target.value)}
+                        autoComplete="current-password"
                   required
                         className="bg-white border-horizop-gold/40 focus:border-horizop-gold text-horizop-navy pr-10"
                 />
@@ -343,7 +345,7 @@ const Login = () => {
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => navigate('/store')}
+                      onClick={() => navigate('/home')}
                       className="w-full border-horizop-gold text-horizop-gold hover:bg-horizop-gold hover:text-white transition"
                     >
                       Continue as Guest
@@ -488,6 +490,7 @@ const Login = () => {
                       placeholder="Enter your email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
+                      autoComplete="username"
                       required
                       className="mt-2 bg-white border-horizop-gold/40 focus:border-horizop-gold text-horizop-navy"
                     />
@@ -536,6 +539,7 @@ const Login = () => {
                           placeholder="Create a password"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
+                          autoComplete="new-password"
                           required
                           className="bg-white border-horizop-gold/40 focus:border-horizop-gold text-horizop-navy pr-10"
                         />
@@ -559,6 +563,7 @@ const Login = () => {
                           placeholder="Confirm password"
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
+                          autoComplete="new-password"
                           required
                           className="bg-white border-horizop-gold/40 focus:border-horizop-gold text-horizop-navy pr-10"
                     />

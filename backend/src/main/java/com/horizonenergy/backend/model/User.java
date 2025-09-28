@@ -6,7 +6,9 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "app_user")
+@Table(name = "app_user", uniqueConstraints = {
+    @UniqueConstraint(columnNames = "email")
+})
 @Data
 public class User {
     @Id
@@ -16,6 +18,7 @@ public class User {
     private String firstName;
     private String lastName;
     private String email;
+    @JsonIgnoreProperties
     private String password;
     private String companyName;
     private String phoneNumber;

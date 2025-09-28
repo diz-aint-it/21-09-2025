@@ -112,10 +112,17 @@ export const getApplicationStatusBreakdown = (applications: any[]): { labels: st
 
   const labels = Object.keys(statusCounts);
   const data = Object.values(statusCounts);
-  const colors = labels.map((_, index) => {
-    const colorKeys = Object.keys(CHART_COLORS);
-    return CHART_COLORS[colorKeys[index % colorKeys.length] as keyof typeof CHART_COLORS];
-  });
+  
+  // Define specific colors for each application status
+  const statusColors: Record<string, string> = {
+    'PENDING': CHART_COLORS.warning,
+    'APPROVED': CHART_COLORS.success,
+    'REJECTED': CHART_COLORS.error,
+    'UNDER_REVIEW': CHART_COLORS.info,
+    'ON_HOLD': CHART_COLORS.gray
+  };
+  
+  const colors = labels.map(status => statusColors[status] || CHART_COLORS.gray);
 
   return { labels, data, colors };
 };
@@ -137,7 +144,7 @@ export const getRevenueOverTime = (orders: any[]): { labels: string[], data: num
         }
         return format(orderDate, 'MMM yyyy') === month;
       })
-      .reduce((sum, order) => sum + (order.totalAmount || order.total_amount || 0), 0);
+      .reduce((sum, order) => sum + (order.amount || order.totalAmount || order.total_amount || 0), 0);
   });
 
   return {
@@ -156,24 +163,44 @@ export const getOrderFulfillmentAnalytics = (orders: any[]): { labels: string[],
 
   const labels = Object.keys(statusCounts);
   const data = Object.values(statusCounts);
-  const colors = labels.map((_, index) => {
-    const colorKeys = Object.keys(CHART_COLORS);
-    return CHART_COLORS[colorKeys[index % colorKeys.length] as keyof typeof CHART_COLORS];
-  });
+  
+  // Define specific colors for each order status
+  const statusColors: Record<string, string> = {
+    'PENDING': CHART_COLORS.warning,
+    'CONFIRMED': CHART_COLORS.info,
+    'SHIPPED': CHART_COLORS.primary,
+    'DELIVERED': CHART_COLORS.success,
+    'CANCELLED': CHART_COLORS.error,
+    'REFUNDED': CHART_COLORS.gray
+  };
+  
+  const colors = labels.map(status => statusColors[status] || CHART_COLORS.gray);
 
   return { labels, data, colors };
 };
 
 // Partner performance comparison
-export const getPartnerPerformanceComparison = (partners: any[], orders: any[]): { labels: string[], data: number[] } => {
+export const getPartnerPerformanceComparison = (partners: any[], partnerOrders: any[]): { labels: string[], data: number[] } => {
+  if (!partners || partners.length === 0) {
+    return { labels: ['No Partners'], data: [0] };
+  }
+
   const partnerPerformance = partners.map(partner => {
-    const partnerOrders = orders.filter(order => order.partnerId === partner.id);
-    const totalRevenue = partnerOrders.reduce((sum, order) => sum + (order.totalAmount || 0), 0);
+    const orders = partnerOrders.filter(order => order.partner?.id === partner.id || order.partnerId === partner.id);
+    const totalRevenue = orders.reduce((sum, order) => sum + (order.amount || order.totalAmount || 0), 0);
     return {
-      name: partner.companyName || partner.company_name,
+      name: partner.companyName || partner.company_name || 'Unknown Partner',
       revenue: totalRevenue
     };
   }).sort((a, b) => b.revenue - a.revenue).slice(0, 10);
+
+  // If no revenue data, show partner names with zero values
+  if (partnerPerformance.every(p => p.revenue === 0)) {
+    return {
+      labels: partnerPerformance.map(p => p.name),
+      data: partnerPerformance.map(() => 0)
+    };
+  }
 
   return {
     labels: partnerPerformance.map(p => p.name),
@@ -202,7 +229,7 @@ export const getPartnerMonthlyRevenue = (orders: any[], partnerId?: number): { l
         }
         return format(orderDate, 'MMM yyyy') === month;
       })
-      .reduce((sum, order) => sum + (order.totalAmount || order.total_amount || 0), 0);
+      .reduce((sum, order) => sum + (order.amount || order.totalAmount || order.total_amount || 0), 0);
   });
 
   return {
@@ -254,14 +281,17 @@ export const getServiceCategoryBreakdown = (offers: any[]): { labels: string[], 
 };
 
 // Calculate trend percentage
-export const calculateTrend = (current: number, previous: number): { value: number, type: 'up' | 'down' | 'stable' } => {
-  if (previous === 0) return { value: 0, type: 'stable' };
+export const calculateTrend = (current: number, previous: number): { value: number, type: 'up' | 'down' | 'stable' | 'new' } => {
+  if (previous === 0) {
+    if (current > 0) return { value: 100, type: 'up' }; // Show 100% increase when starting from 0
+    return { value: 0, type: 'stable' };
+  }
   
   const percentage = ((current - previous) / previous) * 100;
   const rounded = Math.round(percentage * 10) / 10;
   
   if (rounded > 0) return { value: rounded, type: 'up' };
-  if (rounded < 0) return { value: Math.abs(rounded), type: 'down' };
+  if (rounded < 0) return { value: rounded, type: 'down' }; // Keep negative value for proper display
   return { value: 0, type: 'stable' };
 };
 

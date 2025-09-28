@@ -22,12 +22,14 @@ import {
 } from 'lucide-react';
 import { apiService, PartnerOffer } from '@/services/api';
 import { toast } from 'sonner';
+import { useAuth } from '@/context/AuthContext';
 import Footer from '@/components/layout/Footer';
 
 const PartnerOfferDetail: React.FC = () => {
   const { t } = useTranslation();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
   
   const [offer, setOffer] = useState<PartnerOffer | null>(null);
   const [loading, setLoading] = useState(true);
@@ -35,7 +37,11 @@ const PartnerOfferDetail: React.FC = () => {
     name: '',
     email: '',
     phone: '',
-    message: ''
+    message: '',
+    projectAddress: '',
+    budgetRange: '',
+    timeline: '',
+    isUrgent: false
   });
   const [submitting, setSubmitting] = useState(false);
 
@@ -49,6 +55,9 @@ const PartnerOfferDetail: React.FC = () => {
     try {
       setLoading(true);
       const response = await apiService.getOfferById(parseInt(id!));
+      console.log('Loaded offer data:', response);
+      console.log('Partner ID:', response.partnerId);
+      console.log('Partner Company:', response.partnerCompanyName);
       setOffer(response);
     } catch (error) {
       console.error('Failed to load offer:', error);
@@ -67,31 +76,55 @@ const PartnerOfferDetail: React.FC = () => {
       return;
     }
 
+    if (!offer || !offer.partnerId) {
+      console.error('Missing offer or partner data:', { offer, partnerId: offer?.partnerId });
+      toast.error('Offer or partner information is missing. Please try again.');
+      return;
+    }
+
     try {
       setSubmitting(true);
       
-      const inquiryData = {
-        offerId: offer!.id,
-        subject: `Inquiry about ${offer!.title}`,
-        message: contactForm.message,
-        clientName: contactForm.name,
-        clientEmail: contactForm.email,
-        clientPhone: contactForm.phone,
-        projectAddress: '',
-        projectDetails: '',
-        budgetRange: '',
-        timeline: '',
-        isUrgent: false
+      // Create a proper order object that matches the backend expectations
+      const orderData = {
+        offer: offer.id,
+        partner: offer.partnerId,
+        client: user?.id || 1, // Use the logged-in user's ID
+        title: `Order for ${offer.title}`,
+        description: contactForm.message,
+        amount: offer.price || 0,
+        projectAddress: contactForm.projectAddress,
+        projectDetails: contactForm.message,
+        clientNotes: `Budget: ${contactForm.budgetRange}, Timeline: ${contactForm.timeline}, Urgent: ${contactForm.isUrgent ? 'Yes' : 'No'}`,
+        status: 'PENDING'
       };
 
-      await apiService.createClientInquiry(inquiryData);
+      console.log('Creating order with data:', orderData);
+      console.log('Partner ID:', offer.partnerId);
+      console.log('Offer ID:', offer.id);
+
+      await apiService.createPartnerOrder(orderData);
       
-      toast.success('Your inquiry has been sent successfully!');
-      setContactForm({ name: '', email: '', phone: '', message: '' });
+      toast.success('Your order has been placed successfully! You can track its status in your profile.');
+      setContactForm({ 
+        name: '', 
+        email: '', 
+        phone: '', 
+        message: '', 
+        projectAddress: '', 
+        budgetRange: '', 
+        timeline: '', 
+        isUrgent: false 
+      });
+      
+      // Navigate to profile page after a short delay
+      setTimeout(() => {
+        navigate('/profile');
+      }, 2000);
       
     } catch (error) {
-      console.error('Failed to send inquiry:', error);
-      toast.error('Failed to send inquiry. Please try again.');
+      console.error('Failed to place order:', error);
+      toast.error('Failed to place order. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -281,14 +314,35 @@ const PartnerOfferDetail: React.FC = () => {
               <CardContent>
                 <div className="flex items-start gap-4">
                   <div className="flex-1">
-                    <h3 className="text-xl font-semibold mb-2">{offer.partner?.companyName}</h3>
-                    <p className="text-gray-600 mb-3">{offer.partner?.businessType}</p>
+                    <h3 className="text-xl font-semibold mb-2">{offer.partnerCompanyName}</h3>
+                    <p className="text-gray-600 mb-3">Partner</p>
                     <div className="flex items-center gap-2 mb-3">
                       <Star className="h-4 w-4 text-yellow-500" />
-                      <span className="font-medium">{offer.partner?.rating || 0}</span>
-                      <span className="text-sm text-gray-500">({offer.partner?.reviewCount || 0} reviews)</span>
+                      <span className="font-medium">0</span>
+                      <span className="text-sm text-gray-500">(0 reviews)</span>
                     </div>
-                    <p className="text-gray-700">{offer.partner?.businessDescription}</p>
+                    <p className="text-gray-700 mb-4">Professional partner offering quality services</p>
+                    
+                    {/* Contact Information */}
+                    <div className="bg-gray-50 p-4 rounded-lg">
+                      <h4 className="font-semibold text-gray-800 mb-3">Contact Information</h4>
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <Mail className="h-4 w-4 text-gray-500" />
+                          <span className="text-sm">{offer.partner?.email || 'Email not available'}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Phone className="h-4 w-4 text-gray-500" />
+                          <span className="text-sm">{offer.partner?.phoneNumber || 'Phone not available'}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <MapPin className="h-4 w-4 text-gray-500" />
+                          <span className="text-sm">
+                            Service area available
+                          </span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </CardContent>
@@ -302,7 +356,7 @@ const PartnerOfferDetail: React.FC = () => {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <MessageSquare className="h-5 w-5" />
-                  Contact Partner
+                  Place Order
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -316,6 +370,7 @@ const PartnerOfferDetail: React.FC = () => {
                       value={contactForm.name}
                       onChange={(e) => setContactForm(prev => ({ ...prev, name: e.target.value }))}
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-horizop-gold"
+                      autoComplete="name"
                       required
                     />
                   </div>
@@ -329,6 +384,7 @@ const PartnerOfferDetail: React.FC = () => {
                       value={contactForm.email}
                       onChange={(e) => setContactForm(prev => ({ ...prev, email: e.target.value }))}
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-horizop-gold"
+                      autoComplete="email"
                       required
                     />
                   </div>
@@ -342,7 +398,63 @@ const PartnerOfferDetail: React.FC = () => {
                       value={contactForm.phone}
                       onChange={(e) => setContactForm(prev => ({ ...prev, phone: e.target.value }))}
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-horizop-gold"
+                      autoComplete="tel"
                     />
+                  </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Project Address
+                    </label>
+                    <input
+                      type="text"
+                      value={contactForm.projectAddress}
+                      onChange={(e) => setContactForm(prev => ({ ...prev, projectAddress: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-horizop-gold"
+                      placeholder="Enter project location"
+                      autoComplete="address-line1"
+                    />
+                  </div>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Budget Range
+                      </label>
+                      <select
+                        value={contactForm.budgetRange}
+                        onChange={(e) => setContactForm(prev => ({ ...prev, budgetRange: e.target.value }))}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-horizop-gold"
+                      >
+                        <option value="">Select budget range</option>
+                        <option value="under-5k">Under $5,000</option>
+                        <option value="5k-10k">$5,000 - $10,000</option>
+                        <option value="10k-25k">$10,000 - $25,000</option>
+                        <option value="25k-50k">$25,000 - $50,000</option>
+                        <option value="50k-100k">$50,000 - $100,000</option>
+                        <option value="over-100k">Over $100,000</option>
+                        <option value="discuss">Prefer to discuss</option>
+                      </select>
+                    </div>
+                    
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Timeline
+                      </label>
+                      <select
+                        value={contactForm.timeline}
+                        onChange={(e) => setContactForm(prev => ({ ...prev, timeline: e.target.value }))}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-horizop-gold"
+                      >
+                        <option value="">Select timeline</option>
+                        <option value="asap">ASAP</option>
+                        <option value="1-month">Within 1 month</option>
+                        <option value="3-months">Within 3 months</option>
+                        <option value="6-months">Within 6 months</option>
+                        <option value="1-year">Within 1 year</option>
+                        <option value="flexible">Flexible</option>
+                      </select>
+                    </div>
                   </div>
                   
                   <div>
@@ -359,6 +471,19 @@ const PartnerOfferDetail: React.FC = () => {
                     />
                   </div>
                   
+                  <div className="flex items-center">
+                    <input
+                      type="checkbox"
+                      id="urgent"
+                      checked={contactForm.isUrgent}
+                      onChange={(e) => setContactForm(prev => ({ ...prev, isUrgent: e.target.checked }))}
+                      className="h-4 w-4 text-horizop-gold focus:ring-horizop-gold border-gray-300 rounded"
+                    />
+                    <label htmlFor="urgent" className="ml-2 block text-sm text-gray-700">
+                      This is an urgent request
+                    </label>
+                  </div>
+                  
                   <Button 
                     type="submit" 
                     className="w-full bg-horizop-gold text-horizop-navy hover:bg-horizop-navy hover:text-horizop-gold"
@@ -372,7 +497,7 @@ const PartnerOfferDetail: React.FC = () => {
                     ) : (
                       <>
                         <MessageSquare className="h-4 w-4 mr-2" />
-                        Send Inquiry
+                        Place Order
                       </>
                     )}
                   </Button>
@@ -387,7 +512,13 @@ const PartnerOfferDetail: React.FC = () => {
                   <Button 
                     variant="outline" 
                     className="w-full"
-                    onClick={() => window.open(`mailto:${offer.partner?.email}?subject=Inquiry about ${offer.title}`)}
+                    onClick={() => {
+                      if (offer.partner?.email) {
+                        window.open(`mailto:${offer.partner.email}?subject=Inquiry about ${offer.title}`);
+                      } else {
+                        toast.error('Email not available', { description: 'Partner email address is not available' });
+                      }
+                    }}
                   >
                     <Mail className="h-4 w-4 mr-2" />
                     Email Partner
@@ -396,7 +527,13 @@ const PartnerOfferDetail: React.FC = () => {
                   <Button 
                     variant="outline" 
                     className="w-full"
-                    onClick={() => window.open(`tel:${offer.partner?.phoneNumber}`)}
+                    onClick={() => {
+                      if (offer.partner?.phoneNumber) {
+                        window.open(`tel:${offer.partner.phoneNumber}`);
+                      } else {
+                        toast.error('Phone not available', { description: 'Partner phone number is not available' });
+                      }
+                    }}
                   >
                     <Phone className="h-4 w-4 mr-2" />
                     Call Partner

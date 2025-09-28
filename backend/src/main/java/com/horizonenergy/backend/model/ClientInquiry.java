@@ -2,6 +2,8 @@ package com.horizonenergy.backend.model;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import java.time.LocalDateTime;
 
 @Entity
@@ -14,10 +16,12 @@ public class ClientInquiry {
 
     @ManyToOne
     @JoinColumn(name = "offer_id", nullable = false)
+    @JsonBackReference("offer-inquiries")
     private PartnerOffer offer;
 
     @ManyToOne
     @JoinColumn(name = "client_id", nullable = false)
+    @JsonIgnoreProperties({"password", "createdAt", "updatedAt"})
     private User client;
 
     @Column(nullable = false)

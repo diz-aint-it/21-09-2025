@@ -558,7 +558,7 @@ const StoreNew: React.FC = () => {
                 </span>
               )}
             </div>
-            <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-4">
               {selectedProducts.length > 0 && (
                                  <Button
                    onClick={openComparison}
@@ -569,6 +569,11 @@ const StoreNew: React.FC = () => {
                    Compare ({selectedProducts.length})
                  </Button>
               )}
+              <Link to="/quote-request">
+                <Button className="border-horizop-gold text-horizop-gold hover:bg-horizop-gold hover:text-white" variant="outline">
+                  Get Quote
+                </Button>
+              </Link>
               <Button
                 onClick={() => setIsTrackingOpen(true)}
                 variant="outline"
@@ -782,4 +787,5 @@ const StoreNew: React.FC = () => {
   );
 };
 
-export default StoreNew; 
+export default StoreNew;
+export { StoreNew };

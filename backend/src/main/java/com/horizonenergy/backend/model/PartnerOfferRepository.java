@@ -66,4 +66,44 @@ public interface PartnerOfferRepository extends JpaRepository<PartnerOffer, Long
     
     // Find recent offers
     Page<PartnerOffer> findByStatusAndIsActiveOrderByCreatedAtDesc(OfferStatus status, Boolean isActive, Pageable pageable);
+    
+    // Optimized queries with fetch joins to prevent N+1 problems
+    @Query("SELECT o FROM PartnerOffer o " +
+           "LEFT JOIN FETCH o.partner p " +
+           "LEFT JOIN FETCH p.user " +
+           "LEFT JOIN FETCH o.images " +
+           "WHERE o.id = :id")
+    Optional<PartnerOffer> findByIdWithDetails(@Param("id") Long id);
+    
+    @Query("SELECT o FROM PartnerOffer o " +
+           "LEFT JOIN FETCH o.partner p " +
+           "LEFT JOIN FETCH p.user " +
+           "LEFT JOIN FETCH o.images " +
+           "WHERE o.partner.id = :partnerId")
+    Page<PartnerOffer> findByPartnerIdWithDetails(@Param("partnerId") Long partnerId, Pageable pageable);
+    
+    @Query("SELECT o FROM PartnerOffer o " +
+           "LEFT JOIN FETCH o.partner p " +
+           "LEFT JOIN FETCH p.user " +
+           "LEFT JOIN FETCH o.images " +
+           "WHERE o.status = :status")
+    Page<PartnerOffer> findByStatusWithDetails(@Param("status") OfferStatus status, Pageable pageable);
+    
+    @Query("SELECT o FROM PartnerOffer o " +
+           "LEFT JOIN FETCH o.partner p " +
+           "LEFT JOIN FETCH p.user " +
+           "LEFT JOIN FETCH o.images " +
+           "WHERE o.status = :status AND o.isActive = :isActive")
+    Page<PartnerOffer> findByStatusAndIsActiveWithDetails(@Param("status") OfferStatus status, 
+                                                          @Param("isActive") Boolean isActive, 
+                                                          Pageable pageable);
+    
+    @Query("SELECT o FROM PartnerOffer o " +
+           "LEFT JOIN FETCH o.partner p " +
+           "LEFT JOIN FETCH p.user " +
+           "LEFT JOIN FETCH o.images " +
+           "WHERE o.status = 'APPROVED' AND o.isActive = true AND " +
+           "(LOWER(o.title) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
+           "LOWER(o.description) LIKE LOWER(CONCAT('%', :search, '%')))")
+    Page<PartnerOffer> searchApprovedOffersWithDetails(@Param("search") String search, Pageable pageable);
 }

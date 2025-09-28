@@ -26,6 +26,7 @@ import Fastplug from "./pages/Fastplug";
 import ScrollToTopArrow from './components/ui/ScrollToTopArrow';
 import { CartProvider } from "@/context/CartContext";
 import { AuthProvider } from "@/context/AuthContext";
+import { NotificationProvider } from "@/context/NotificationContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import PublicRoute from "@/components/PublicRoute";
 import OptionalAuthRoute from "@/components/OptionalAuthRoute";
@@ -38,9 +39,17 @@ import PartnerApplication from "./pages/PartnerApplication";
 import PartnerOfferCreate from "./pages/PartnerOfferCreate";
 import PartnerOfferDetail from "./pages/PartnerOfferDetail";
 import UserProfile from "./pages/UserProfile";
+import UserProfileEnhanced from "./pages/UserProfileEnhanced";
+import EditProfile from "./pages/EditProfile";
 import VerifyEmail from "./pages/VerifyEmail";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import OrderDetails from "./pages/OrderDetails";
+import SupportPage from "./pages/SupportPage";
+import UnderConstruction from "./pages/UnderConstruction";
+import NotificationTest from "./components/NotificationTest";
+import DatabaseInit from "./components/DatabaseInit";
+import NotificationsPage from "./pages/NotificationsPage";
 import i1n from './i18n';
 
 const queryClient = new QueryClient();
@@ -62,31 +71,27 @@ const AppContent = () => {
           <Route path="/reset-password" element={<ResetPassword />} />
           
           {/* Protected Routes */}
-          <Route path="/home" element={
-            <ProtectedRoute>
-              <Index />
-            </ProtectedRoute>
-          } />
+          <Route path="/home" element={<Index />} />
           {/* Public Routes - Accessible without login */}
           <Route path="/network" element={<Network />} />
           <Route path="/solutions" element={<Solutions />} />
-          <Route path="/training" element={<Training />} />
+          <Route path="/training" element={<UnderConstruction />} />
           
           {/* Optional Auth Routes - Work for both authenticated and non-authenticated users */}
           <Route path="/store" element={
-            <OptionalAuthRoute>
+            <ProtectedRoute>
               <StoreNew />
-            </OptionalAuthRoute>
+            </ProtectedRoute>
           } />
           <Route path="/store/pulsar-plus" element={
-            <OptionalAuthRoute>
+            <ProtectedRoute>
               <PulsarPlus />
-            </OptionalAuthRoute>
+            </ProtectedRoute>
           } />
           <Route path="/mobile-charger" element={
-            <OptionalAuthRoute>
+            <ProtectedRoute>
               <MobileCharger />
-            </OptionalAuthRoute>
+            </ProtectedRoute>
           } />
           <Route path="/cart" element={
             <ProtectedRoute>
@@ -122,7 +127,17 @@ const AppContent = () => {
           } />
           <Route path="/profile" element={
             <ProtectedRoute>
+              <UserProfileEnhanced />
+            </ProtectedRoute>
+          } />
+          <Route path="/profile-old" element={
+            <ProtectedRoute>
               <UserProfile />
+            </ProtectedRoute>
+          } />
+          <Route path="/edit-profile" element={
+            <ProtectedRoute>
+              <EditProfile />
             </ProtectedRoute>
           } />
           <Route path="/fastplug" element={
@@ -167,7 +182,50 @@ const AppContent = () => {
             </ProtectedRoute>
           } />
           <Route path="/partner-offer/:id" element={<PartnerOfferDetail />} />
+          <Route path="/orders/:id" element={
+            <ProtectedRoute>
+              <OrderDetails />
+            </ProtectedRoute>
+          } />
+          <Route path="/partner-orders/:id" element={
+            <ProtectedRoute>
+              <OrderDetails />
+            </ProtectedRoute>
+          } />
+          <Route path="/support" element={
+            <ProtectedRoute>
+              <SupportPage />
+            </ProtectedRoute>
+          } />
+          <Route path="/notification-test" element={
+            <ProtectedRoute>
+              <NotificationTest />
+            </ProtectedRoute>
+          } />
+          <Route path="/database-init" element={
+            <ProtectedRoute>
+              <DatabaseInit />
+            </ProtectedRoute>
+          } />
+          <Route path="/notifications" element={
+            <ProtectedRoute>
+              <NotificationsPage />
+            </ProtectedRoute>
+          } />
           <Route path="/partner-marketplace" element={<PartnerMarketplace />} />
+          
+          {/* Under Construction Routes */}
+          <Route path="/business" element={<UnderConstruction />} />
+          <Route path="/business/solutions" element={<UnderConstruction />} />
+          <Route path="/business/case-studies" element={<UnderConstruction />} />
+          <Route path="/business/pricing" element={<UnderConstruction />} />
+          <Route path="/domestic" element={<UnderConstruction />} />
+          <Route path="/domestic/home-charging" element={<UnderConstruction />} />
+          <Route path="/domestic/smart-devices" element={<UnderConstruction />} />
+          <Route path="/domestic/support" element={<UnderConstruction />} />
+          <Route path="/partner/resources" element={<UnderConstruction />} />
+          <Route path="/partner/contact" element={<UnderConstruction />} />
+          <Route path="/training" element={<UnderConstruction />} />
           
           <Route path="*" element={<NotFound />} />
         </Routes>
@@ -194,13 +252,20 @@ const App = () => {
   return (
     <>
       <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
+        <BrowserRouter
+          future={{
+            v7_startTransition: true,
+            v7_relativeSplatPath: true
+          }}
+        >
           <AuthProvider>
-          <CartProvider>
-            <TooltipProvider>
-              <AppContent />
-            </TooltipProvider>
-          </CartProvider>
+            <NotificationProvider>
+              <CartProvider>
+                <TooltipProvider>
+                  <AppContent />
+                </TooltipProvider>
+              </CartProvider>
+            </NotificationProvider>
           </AuthProvider>
         </BrowserRouter>
       </QueryClientProvider>

@@ -1,9 +1,22 @@
 package com.horizonenergy.backend.model;
 
-import jakarta.persistence.*;
-import lombok.Data;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+
+import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import lombok.Data;
 
 @Entity
 @Table(name = "partner_orders")
@@ -15,14 +28,17 @@ public class PartnerOrder {
 
     @ManyToOne
     @JoinColumn(name = "partner_id", nullable = false)
+    @JsonBackReference("partner-orders")
     private Partner partner;
 
     @ManyToOne
     @JoinColumn(name = "client_id", nullable = false)
+    @JsonIgnoreProperties({"password", "createdAt", "updatedAt"})
     private User client;
 
     @ManyToOne
     @JoinColumn(name = "offer_id")
+    @JsonBackReference("offer-orders")
     private PartnerOffer offer;
 
     @Column(name = "order_number", nullable = false, unique = true)
